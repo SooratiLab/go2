@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!--
+  ros2_control hardware-interface declarations for Gazebo Sim (gz-sim / Fortress),
+  written fresh for this project (not vendored from any third-party repo).
+
+  Uses the `ign_ros2_control` package, which is the package name/plugin naming
+  released for ROS 2 Humble + Gazebo Fortress (the gz_ros2_control repo keeps
+  this as a compatibility-named package on the `humble` branch; upstream is
+  migrating naming to `gz_ros2_control` in newer ROS distros/Gazebo versions).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="go2_leg_ros2_control" params="name">
+    <joint name="${name}_hip_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="${name}_thigh_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="${name}_calf_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="Go2GazeboSystem" type="system">
+    <hardware>
+      <plugin>ign_ros2_control/IgnitionSystem</plugin>
+    </hardware>
+    <xacro:go2_leg_ros2_control name="FL"/>
+    <xacro:go2_leg_ros2_control name="FR"/>
+    <xacro:go2_leg_ros2_control name="RL"/>
+    <xacro:go2_leg_ros2_control name="RR"/>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="ign_ros2_control-system" name="ign_ros2_control::IgnitionROS2ControlPlugin">
+      <parameters>$(find go2_gz_sim)/config/go2_controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+</robot>

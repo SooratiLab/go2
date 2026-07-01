@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<robot name="go2" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Base kinematic/visual/inertial model (geometry only, no simulator plugins) -->
+  <xacro:include filename="$(find go2_description)/xacro/robot.xacro"/>
+
+  <!-- Gazebo Sim (gz-sim/Fortress) ros2_control hardware interfaces -->
+  <xacro:include filename="$(find go2_gz_sim)/urdf/ros2_control.xacro"/>
+
+  <!-- Gazebo Sim sensor plugins (IMU, 2D lidar, 3D lidar approx., RGBD camera) -->
+  <xacro:include filename="$(find go2_gz_sim)/urdf/sensors.xacro"/>
+
+</robot>
