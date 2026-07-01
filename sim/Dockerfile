@@ -32,6 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-rmw-cyclonedds-cpp \
         # Optional GUI tools for debugging (RViz2) - GPU passthrough enables this \
         ros-humble-rviz2 \
+        # Manual cmd_vel teleop for interactive testing \
+        ros-humble-teleop-twist-keyboard \
         # Build tooling for the workspace \
         python3-colcon-common-extensions \
         python3-rosdep \

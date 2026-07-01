@@ -72,6 +72,38 @@ def generate_launch_description():
         arguments=['joint_trajectory_controller', '--param-file', robot_controllers],
     )
 
+    # CHAMP gait controller: turns geometry_msgs/Twist on /cmd_vel into
+    # trajectory_msgs/JointTrajectory goals for joint_trajectory_controller,
+    # using inverse kinematics over the URDF (vendored chvmp/champ, BSD-3).
+    champ_joints_map = PathJoinSubstitution(
+        [FindPackageShare('go2_gz_sim'), 'config', 'champ', 'joints.yaml']
+    )
+    champ_links_map = PathJoinSubstitution(
+        [FindPackageShare('go2_gz_sim'), 'config', 'champ', 'links.yaml']
+    )
+    champ_gait_config = PathJoinSubstitution(
+        [FindPackageShare('go2_gz_sim'), 'config', 'champ', 'gait.yaml']
+    )
+
+    quadruped_controller_node = Node(
+        package='champ_base',
+        executable='quadruped_controller_node',
+        output='screen',
+        parameters=[
+            {'use_sim_time': use_sim_time},
+            {'gazebo': True},
+            {'publish_joint_states': False},   # joint_state_broadcaster already does this
+            {'publish_joint_control': True},
+            {'publish_foot_contacts': False},
+            {'joint_controller_topic': 'joint_trajectory_controller/joint_trajectory'},
+            {'urdf': ParameterValue(robot_description_content, value_type=str)},
+            champ_joints_map,
+            champ_links_map,
+            champ_gait_config,
+        ],
+        remappings=[('cmd_vel/smooth', 'cmd_vel')],
+    )
+
     # ROS2 <-> gz transport bridge: clock + sensors.
     # Topic names on the left are the ROS2 side; gz-side topic/type after '['.
     bridge_args = [
@@ -110,6 +142,12 @@ def generate_launch_description():
             event_handler=OnProcessExit(
                 target_action=joint_state_broadcaster_spawner,
                 on_exit=[joint_trajectory_controller_spawner],
+            )
+        ),
+        RegisterEventHandler(
+            event_handler=OnProcessExit(
+                target_action=joint_trajectory_controller_spawner,
+                on_exit=[quadruped_controller_node],
             )
         ),
     ])
