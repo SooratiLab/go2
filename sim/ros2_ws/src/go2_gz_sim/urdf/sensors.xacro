@@ -79,7 +79,20 @@
     </sensor>
   </gazebo>
 
-  <!-- ==================== 3D lidar (Livox MID-360 stand-in) ==================== -->
+  <!-- ==================== 3D lidar (Livox MID-360 approximation) ====================
+       Real Livox Mid-360 specs (livoxtech.com/mid-360/specs):
+         FOV: 360 deg horizontal, -7 deg to +52 deg vertical (NOT symmetric - biased upward)
+         Range: 40m @ 10% reflectivity, 70m @ 80% reflectivity, 0.1m min
+         Point density: "40-line" equivalent, 200,000 points/sec, 10Hz frame rate
+         Scan pattern: non-repetitive ("flower"/rosette), NOT a fixed rotating grid
+
+       gz-sim's gpu_lidar sensor only supports a fixed horizontal x vertical grid
+       scan (no non-repetitive pattern support), so this is a coverage/range/FOV
+       match, not a scan-pattern match. If exact Livox scan-pattern fidelity is
+       needed later (e.g. for testing real Livox point-cloud processing algorithms
+       against realistic point distributions), see docs.md "Known limitations" -
+       MuJoCo-LiDAR (discoverse-dev/MuJoCo-LiDAR) has a dedicated Livox Mid-360
+       rosette-pattern generator and was evaluated as a future complementary sim. -->
   <link name="lidar3d_link">
     <inertial>
       <mass value="0.32"/>
@@ -109,7 +122,7 @@
     <sensor name="lidar_3d" type="gpu_lidar">
       <always_on>true</always_on>
       <update_rate>10</update_rate>
-      <topic>livox/lidar_sim</topic>
+      <topic>livox/lidar</topic>
       <gz_frame_id>lidar3d_link</gz_frame_id>
       <lidar>
         <scan>
@@ -120,15 +133,16 @@
             <max_angle>3.14159</max_angle>
           </horizontal>
           <vertical>
-            <samples>32</samples>
+            <!-- Real Mid-360: -7 deg to +52 deg (59 deg total), "40-line" density -->
+            <samples>40</samples>
             <resolution>1</resolution>
-            <min_angle>-0.4363</min_angle>  <!-- approx +/-25 deg vertical FOV -->
-            <max_angle>0.4363</max_angle>
+            <min_angle>-0.12217</min_angle>  <!-- -7 deg -->
+            <max_angle>0.90757</max_angle>   <!-- +52 deg -->
           </vertical>
         </scan>
         <range>
           <min>0.1</min>
-          <max>40.0</max>
+          <max>40.0</max>  <!-- matches real 40m @ 10% reflectivity figure -->
           <resolution>0.01</resolution>
         </range>
       </lidar>
