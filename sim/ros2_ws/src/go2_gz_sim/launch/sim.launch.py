@@ -105,12 +105,21 @@ def generate_launch_description():
     )
 
     # ROS2 <-> gz transport bridge: clock + sensors.
-    # Topic names on the left are the ROS2 side; gz-side topic/type after '['.
+    # Left-hand topic names below MUST match the gz-side topic names declared
+    # in sensors.xacro (parameter_bridge maps 1:1 by name). Final ROS-side
+    # topic names are then remapped (see `remappings` below) to match the
+    # REAL hardware's topic conventions from the internship onboarding doc:
+    #   - livox_ros_driver2 (real MID-360):    /livox/lidar, /livox/imu
+    #   - realsense2_camera (real D455):        /camera/color/image_raw,
+    #                                            /camera/depth/image_rect_raw
+    # This keeps logic code written against these topic names portable
+    # between this sim and the real Go2 Edu robots, even though the
+    # underlying sensor models are only approximations (see docs.md).
     bridge_args = [
         '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
         '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-        '/livox/lidar_sim/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
+        '/livox/lidar/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
         '/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
         '/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
         '/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
@@ -123,6 +132,13 @@ def generate_launch_description():
         arguments=bridge_args,
         output='screen',
         parameters=[{'use_sim_time': use_sim_time}],
+        remappings=[
+            ('/livox/lidar/points', '/livox/lidar'),
+            ('/camera/image', '/camera/color/image_raw'),
+            ('/camera/depth_image', '/camera/depth/image_rect_raw'),
+            ('/camera/camera_info', '/camera/color/camera_info'),
+            ('/camera/points', '/camera/depth/points'),
+        ],
     )
 
     return LaunchDescription([
