@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <!--
-  Sensor definitions for Gazebo Sim (gz-sim / Fortress), written fresh for
-  this project. Placement/parameters are APPROXIMATE stand-ins for the real
-  Go2 Edu sensor suite described in the internship onboarding doc:
+  Sensor definitions for Gazebo Sim (gz-sim / Fortress). Placement and
+  parameters are approximate stand-ins for the real Go2 Edu sensor suite
+  described in the internship onboarding doc:
 
     - 2D lidar: approximates the Go2's built-in planar lidar (utlidar).
-    - 3D lidar: approximates a Livox MID-360 mounted in a 3D-printed rear
-      enclosure. gz-sim's gpu_lidar cannot reproduce Livox's real
-      non-repetitive scan pattern; this is a generic spinning-lidar
-      approximation only. See docs.md "Known limitations".
+    - 3D lidar: approximates a Livox MID-360 mounted in a 3D-printed
+      enclosure on the back. gz-sim's gpu_lidar cannot reproduce Livox's
+      real non-repetitive scan pattern; this is a generic spinning-lidar
+      approximation only.
     - RGBD camera: approximates an Intel RealSense D455, attached to the
       existing `front_camera` link already defined in go2_description's
       robot.xacro.
@@ -88,11 +88,9 @@
 
        gz-sim's gpu_lidar sensor only supports a fixed horizontal x vertical grid
        scan (no non-repetitive pattern support), so this is a coverage/range/FOV
-       match, not a scan-pattern match. If exact Livox scan-pattern fidelity is
-       needed later (e.g. for testing real Livox point-cloud processing algorithms
-       against realistic point distributions), see docs.md "Known limitations" -
-       MuJoCo-LiDAR (discoverse-dev/MuJoCo-LiDAR) has a dedicated Livox Mid-360
-       rosette-pattern generator and was evaluated as a future complementary sim. -->
+       match, not a scan-pattern match. discoverse-dev/MuJoCo-LiDAR (MIT
+       license) has a dedicated Livox Mid-360 rosette-pattern generator if
+       exact scan-pattern fidelity is ever needed. -->
   <link name="lidar3d_link">
     <inertial>
       <mass value="0.32"/>
@@ -114,8 +112,15 @@
   <joint name="lidar3d_joint" type="fixed">
     <parent link="trunk"/>
     <child link="lidar3d_link"/>
-    <!-- approximate: rear-top 3D-printed enclosure per onboarding doc -->
-    <origin rpy="0 0 0" xyz="-0.08 0 0.10"/>
+    <!-- Placed at the front edge of the back's flat top surface (nape
+         area), just before it narrows down into the neck/head. Still "on
+         the back" per the onboarding doc, just the front end of it rather
+         than the rear end. z was derived from trunk.dae's mesh vertices:
+         the flat back surface sits at z=0.0972 for x up to ~0.14, so the
+         lidar's cylinder (radius 0.05, length 0.06) is centered at
+         z=0.13 to rest on top of it with ~3mm clearance rather than
+         floating above it. -->
+    <origin rpy="0 0 0" xyz="0.10 0 0.13"/>
   </joint>
 
   <gazebo reference="lidar3d_link">
