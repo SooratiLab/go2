@@ -8,7 +8,7 @@ services:
     # Host networking: simplest path for ROS2/DDS discovery between this
     # container and a RoboStack logic env running on the same machine.
     # Revisit (Discovery Server / rmw_zenoh) if sim and logic ever need to
-    # run on genuinely separate machines. See docs.md.
+    # run on genuinely separate machines.
     network_mode: host
     environment:
       - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp

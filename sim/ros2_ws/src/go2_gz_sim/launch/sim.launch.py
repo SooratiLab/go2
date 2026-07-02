@@ -1,7 +1,4 @@
-"""Launch the Go2 in Gazebo Sim (gz-sim/Fortress) with ros2_control and sensors.
-
-Fresh launch file written for this project (see docs.md for design notes).
-"""
+"""Launch the Go2 in Gazebo Sim (gz-sim/Fortress) with ros2_control and sensors."""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
@@ -114,7 +111,7 @@ def generate_launch_description():
     #                                            /camera/depth/image_rect_raw
     # This keeps logic code written against these topic names portable
     # between this sim and the real Go2 Edu robots, even though the
-    # underlying sensor models are only approximations (see docs.md).
+    # underlying sensor models are only approximations.
     bridge_args = [
         '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',

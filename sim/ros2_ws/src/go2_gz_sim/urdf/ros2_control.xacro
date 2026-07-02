@@ -1,7 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  ros2_control hardware-interface declarations for Gazebo Sim (gz-sim / Fortress),
-  written fresh for this project (not vendored from any third-party repo).
+  ros2_control hardware-interface declarations for Gazebo Sim (gz-sim / Fortress).
 
   Uses the `ign_ros2_control` package, which is the package name/plugin naming
   released for ROS 2 Humble + Gazebo Fortress (the gz_ros2_control repo keeps

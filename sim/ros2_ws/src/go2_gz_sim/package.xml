@@ -4,12 +4,10 @@
   <name>go2_gz_sim</name>
   <version>0.1.0</version>
   <description>
-    Fresh (from-scratch) Gazebo Sim (gz-sim / Fortress) integration for the
-    Unitree Go2 quadruped: ros2_control hardware interfaces, sensor plugins
-    (IMU, 2D lidar, approximate 3D lidar, RGBD camera), world, and launch
-    files. Built on top of the go2_description geometry package. Written
-    independently rather than vendored from any community repo to avoid
-    inheriting unclear/missing licensing.
+    Gazebo Sim (gz-sim / Fortress) integration for the Unitree Go2
+    quadruped: ros2_control hardware interfaces, sensor plugins (IMU, 2D
+    lidar, approximate 3D lidar, RGBD camera), world, and launch files.
+    Built on top of the go2_description geometry package.
   </description>
   <maintainer email="dev@example.com">go2-ros2-gazebo-docker</maintainer>
   <license>Apache-2.0</license>

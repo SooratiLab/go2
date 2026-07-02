@@ -3,12 +3,12 @@
     gait:
       # Values estimated from go2_description's const.xacro dimensions
       # (leg reach ~0.426m fully extended) and typical Go2 standing
-      # proportions - NOT measured from the real robot. If the robot's
-      # legs look visually wrong (knees bending the wrong way) once you
-      # can see the Gazebo GUI, try flipping knee_orientation between
-      # ">>" / "><" / "<<" / "<>" (see chvmp/champ docs) - the joint
-      # limits in go2_description are symmetric front/hind so this is
-      # an empirical choice, not derived analytically.
+      # proportions - NOT measured from the real robot. If the legs render
+      # visually wrong in the Gazebo GUI (knees bending the wrong way),
+      # flip knee_orientation between ">>" / "><" / "<<" / "<>" (see
+      # chvmp/champ docs) - the joint limits in go2_description are
+      # symmetric front/hind so this is an empirical choice, not derived
+      # analytically.
       # Default is ">>"
       knee_orientation: ">>"
       pantograph_leg: false

@@ -2,9 +2,8 @@
 #
 # Go2 Gazebo Sim (gz-sim / Fortress) simulation container - ROS 2 Humble.
 #
-# Fresh integration written for this project: Unitree's BSD-3 go2_description
-# geometry + a from-scratch ros2_control/sensor/launch integration
-# (go2_gz_sim package) - see docs.md for design rationale and licensing notes.
+# Combines Unitree's BSD-3 go2_description geometry with a custom
+# ros2_control/sensor/launch integration (go2_gz_sim package).
 
 FROM ros:humble-ros-base AS base
 

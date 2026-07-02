@@ -10,8 +10,7 @@
     <!-- NOTE: original Gazebo-Classic gazebo.xacro (libgazebo_ros_control, gazebo_ros_*
          plugins) intentionally NOT vendored here - it targets Gazebo Classic which is
          incompatible with Gazebo Sim (gz-sim/Fortress). gz-sim ros2_control + sensor
-         definitions live in the go2_gz_sim package instead (kept as a fresh,
-         from-scratch integration, see docs.md). -->
+         definitions live in the go2_gz_sim package instead. -->
 
     <!-- <xacro:stairs stairs="15" xpos="0" ypos="0" zpos="0" /> -->
 
