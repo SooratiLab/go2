@@ -3,7 +3,7 @@ x-go2-common: &go2-common
     context: .
     args:
       UNITREE_ROS2_COMMIT: ${UNITREE_ROS2_COMMIT:-668d1ec5a05d1c38d3306bdca7d59f2ba3581a88}
-  image: go2-control-humble:${IMAGE_TAG:-latest}
+  image: ${GO2_CONTROL_IMAGE:-go2-control-humble:latest}
   network_mode: host
   init: true
   environment: &go2-environment
@@ -26,8 +26,28 @@ services:
       - message_timeout:=${STATE_MESSAGE_TIMEOUT:-3.0}
     restart: unless-stopped
 
-  # Optional boundary from a generic Bool stop request to Unitree StopMove.
-  # It remains a dry run unless ACTUATION_ENABLED is explicitly true.
+  # Logical OR across configured safety sources. Missing or stale sources
+  # request a stop; every configured source must be fresh and clear before
+  # the output becomes false.
+  stop-arbiter:
+    <<: *go2-common
+    container_name: go2-stop-arbiter
+    command:
+      - stop-arbiter
+      - --ros-args
+      - -p
+      - source_topics_csv:=${STOP_SOURCE_TOPICS:-/go2_control/stop/perception}
+      - -p
+      - source_timeout:=${STOP_SOURCE_TIMEOUT:-2.5}
+      - -p
+      - output_topic:=${STOP_REQUEST_TOPIC:-/go2_control/stop_requested}
+      - -p
+      - status_topic:=${STOP_STATUS_TOPIC:-/go2_control/stop_status}
+    restart: unless-stopped
+    profiles: ["control"]
+
+  # Optional boundary from the arbiter output to Unitree StopMove. It
+  # remains a dry run unless ACTUATION_ENABLED is explicitly true.
   stop-adapter:
     <<: *go2-common
     container_name: go2-stop-adapter
@@ -37,7 +57,7 @@ services:
       - -p
       - enabled:=${ACTUATION_ENABLED:-false}
       - -p
-      - stop_topic:=${STOP_REQUEST_TOPIC:-/online_perception/stop_requested}
+      - stop_topic:=${STOP_REQUEST_TOPIC:-/go2_control/stop_requested}
       - -p
       - status_topic:=${ACTUATION_STATUS_TOPIC:-/go2_control/actuation_status}
       - -p
@@ -46,10 +66,11 @@ services:
       - request_timeout:=${STOP_REQUEST_TIMEOUT:-2.5}
     restart: unless-stopped
     profiles: ["control"]
+    depends_on:
+      - stop-arbiter
 
   tools:
     <<: *go2-common
     container_name: go2-control-tools
     command: ["shell", "-lc", "exec sleep infinity"]
     profiles: ["tools"]
-

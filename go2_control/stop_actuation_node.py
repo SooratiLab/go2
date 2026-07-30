@@ -23,7 +23,7 @@ class StopActuationNode(Node):
     def __init__(self):
         super().__init__("go2_stop_actuation")
         self.declare_parameter("enabled", False)
-        self.declare_parameter("stop_topic", "/online_perception/stop_requested")
+        self.declare_parameter("stop_topic", "/go2_control/stop_requested")
         self.declare_parameter("status_topic", "/go2_control/actuation_status")
         self.declare_parameter("repeat_interval", 1.0)
         self.declare_parameter("request_timeout", 2.5)
@@ -124,4 +124,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

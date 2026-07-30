@@ -2,7 +2,8 @@
 set -eo pipefail
 
 source /opt/ros/humble/setup.bash
-source /opt/unitree_ws/install/setup.bash
+source /opt/unitree_ws/install/share/unitree_api/local_setup.bash
+source /opt/unitree_ws/install/share/unitree_go/local_setup.bash
 
 : "${CYCLONEDDS_INTERFACE:=eth0}"
 : "${ROS_DOMAIN_ID:=0}"
@@ -29,6 +30,10 @@ case "${1:-state-monitor}" in
         shift
         exec python3 /opt/go2-control/go2_control/state_monitor.py "$@"
         ;;
+    stop-arbiter)
+        shift
+        exec python3 /opt/go2-control/go2_control/stop_arbiter_node.py "$@"
+        ;;
     stop-adapter)
         shift
         exec python3 /opt/go2-control/go2_control/stop_actuation_node.py "$@"
@@ -41,4 +46,3 @@ case "${1:-state-monitor}" in
         exec "$@"
         ;;
 esac
-

@@ -91,30 +91,43 @@ docker compose exec tools ros2 topic echo --once \
 docker compose --profile tools down
 ```
 
-## Stop adapter
+## Stop arbitration and adapter
 
-The control profile translates a configurable `std_msgs/Bool` topic into a
-bounded stream of Unitree `StopMove` requests. With the shipped configuration
-it is a dry run:
+The control profile first combines one or more `std_msgs/Bool` safety inputs,
+then translates the result into a bounded stream of Unitree `StopMove`
+requests. With the shipped configuration it is a dry run:
 
 ```bash
-docker compose --profile control up stop-adapter
+docker compose --profile control up stop-arbiter stop-adapter
 ```
 
 In a second ROS 2 environment on the same DDS domain, publish a test request:
 
 ```bash
-ros2 topic pub --once /online_perception/stop_requested \
+ros2 topic pub --once /go2_control/stop/perception \
   std_msgs/msg/Bool '{data: true}'
 ```
 
-The adapter should report `would_send_stop_move`, and its JSON status is
-published on `/go2_control/actuation_status`. Dry-run mode does not create a
-publisher for `/api/sport/request`.
+The arbiter output appears on `/go2_control/stop_requested`. The adapter
+should report `would_send_stop_move`, with JSON status on
+`/go2_control/actuation_status`. Dry-run mode does not create a publisher for
+`/api/sport/request`.
 
-The adapter treats a missing or stale input topic as a stop request. This is
-deliberate: silence at the final safety boundary must not mean permission to
-continue moving.
+Every configured input must be fresh and false before the arbiter clears its
+output. Any true, missing or stale input requests a stop. This is deliberate:
+silence at the final safety boundary must not mean permission to continue
+moving.
+
+Assign each project its own input topic with the comma-separated
+`STOP_SOURCE_TOPICS` setting. For example:
+
+```dotenv
+STOP_SOURCE_TOPICS=/go2_control/stop/lidar,/go2_control/stop/camera
+```
+
+Producers publish only their own decision. They do not publish Unitree
+messages and must not share one Boolean topic, because one producer could
+otherwise overwrite another producer's stop request.
 
 Enabling real actuation is a separate controlled test:
 
@@ -144,7 +157,9 @@ The stable application-facing boundary currently consists of:
 
 | Topic | Type | Direction |
 |---|---|---|
-| `/online_perception/stop_requested` | `std_msgs/Bool` | input |
+| each topic in `STOP_SOURCE_TOPICS` | `std_msgs/Bool` | project input |
+| `/go2_control/stop_requested` | `std_msgs/Bool` | arbitrated output |
+| `/go2_control/stop_status` | `std_msgs/String` containing JSON | arbiter status |
 | `/go2_control/actuation_status` | `std_msgs/String` containing JSON | output |
 | `/api/sport/request` | `unitree_api/msg/Request` | robot-facing output, enabled mode only |
 
@@ -152,6 +167,47 @@ Keeping the repository boundary at ROS topics means a perception, navigation
 or teleoperation project can be hosted in a separate Git repository and
 referenced by its normal GitHub URL without creating a Git submodule or
 source-level dependency.
+
+Run this Compose project alongside the LiDAR, camera or navigation Compose
+project. A consumer does not need to copy this Dockerfile or use this image
+as its base. Updating the control boundary is then one deliberate image
+version change, independent of all producer repositories.
+
+## Published images
+
+GitHub Actions tests every pull request and builds the image for both
+`linux/amd64` and `linux/arm64`. A push to `main` publishes `main` and
+`sha-<commit>` tags. A version tag such as `v0.1.0` additionally publishes
+`0.1.0`, `0.1` and `latest`:
+
+```bash
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+docker pull ghcr.io/sooratilab/go2-control-humble:0.1.0
+```
+
+The workflow uses the repository's automatically provided `GITHUB_TOKEN`;
+no registry password or custom secret is needed. The organisation must allow
+GitHub Actions to write packages. After the first publication, make the
+container package public in its GitHub package settings if it inherited
+private visibility.
+
+For a deployment, set `GO2_CONTROL_IMAGE` in `.env`:
+
+```dotenv
+GO2_CONTROL_IMAGE=ghcr.io/sooratilab/go2-control-humble:0.1.0
+```
+
+Then run `docker compose pull` followed by `docker compose up`. For robot
+deployments, prefer an immutable digest after reviewing a release:
+
+```dotenv
+GO2_CONTROL_IMAGE=ghcr.io/sooratilab/go2-control-humble@sha256:<digest>
+```
+
+Do not auto-update a live robot control boundary. Projects receive fixes by
+bumping this shared image version or digest, testing it, and redeploying the
+one control Compose project.
 
 ## Offline checks
 
