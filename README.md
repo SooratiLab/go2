@@ -32,9 +32,15 @@ inventory/
   hosts.yml                Ansible host groups
 playbooks/
   audit.yml                read-only collection of the current machine state
+  provision.yml            guarded single-stage provisioning entry point
+roles/
+  preflight/               target and inventory safety checks
+  identity/                hostname, timezone and NTP
+  access/                  additive SSH public-key installation
 scripts/
   audit-dog                guarded wrapper for auditing one dog
-templates/
+  provision-dog            check/apply wrapper for one provisioning stage
+playbooks/templates/
   audit-report.md.j2       local Markdown report produced by the audit
 ```
 
@@ -55,10 +61,17 @@ Every dog has a different SSH host key despite sharing the maintenance
 address. The audit wrapper gives each dog a distinct OpenSSH `HostKeyAlias`,
 so their keys can coexist in `known_hosts`.
 
-Install `ansible-core` in an isolated environment on the control laptop. The
-exact supported version will be pinned before mutating playbooks are added;
-the controller and Jetson Python support matrix must both be checked when it
-is selected.
+Build the pinned controller image once:
+
+```bash
+scripts/build-control
+```
+
+The image contains Python 3.13, `ansible-core` 2.19.11 and the repository
+linters. This Ansible release still supports the Python 3.8 interpreter on
+the current JetPack 5 dogs. Nothing is installed into the laptop's system
+Python. The Python base image is pinned by digest and the complete dependency
+set is recorded in `requirements-controller.lock`.
 
 Run an audit by naming exactly one inventory dog and its reachable address:
 
@@ -75,6 +88,75 @@ The same command can later use a verified Tailscale MagicDNS name:
 ```bash
 scripts/audit-dog dog1 go2-dog1
 ```
+
+Before a live audit, load the intended SSH key into the laptop's agent:
+
+```bash
+ssh-add ~/.ssh/id_ed25519
+ssh -o HostKeyAlias=go2-dog1-direct unitree@192.168.123.18
+```
+
+The controller forwards `SSH_AUTH_SOCK` and mounts only the laptop's
+`known_hosts` file read-only. Private keys are not copied into the image.
+
+Run all offline checks with:
+
+```bash
+scripts/check
+```
+
+## First provisioning stages
+
+Copy the public-key example into the ignored local inventory and replace its
+placeholder before running the access stage:
+
+```bash
+cp inventory/group_vars/local.example inventory/group_vars/local.yml
+```
+
+Every provisioning stage defaults to Ansible check mode and requires a
+previous audit report:
+
+```bash
+scripts/provision-dog dog1 192.168.123.18 identity
+scripts/provision-dog dog1 192.168.123.18 access
+```
+
+Review the diff, then repeat one stage with `--apply`:
+
+```bash
+scripts/provision-dog dog1 192.168.123.18 identity --apply
+```
+
+The initial stages intentionally have a narrow scope:
+
+- `identity` sets the inventory hostname, `Europe/London` timezone and NTP.
+- `access` adds public keys without removing existing keys or disabling
+  password authentication.
+
+Network, Wi-Fi, Tailscale, Docker and application roles will remain separate
+stages with their own recovery and validation requirements.
+
+## Encrypted secrets
+
+Create the ignored Ansible Vault only when a stage first needs credentials:
+
+```bash
+scripts/create-vault
+```
+
+The command copies the tracked placeholder structure, immediately encrypts
+it, and removes the working copy if encryption fails. Edit it later with:
+
+```bash
+scripts/edit-vault
+```
+
+Use a one-use, short-lived, tagged Tailscale auth key. The vault password,
+Wi-Fi passwords and auth key must not appear in shell scripts, inventory,
+commit history or Docker images. The repository's `.dockerignore` excludes
+all recognised secret and local-inventory paths from the controller build
+context.
 
 ## Addressing model
 

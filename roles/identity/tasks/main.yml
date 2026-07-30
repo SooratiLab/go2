@@ -1,0 +1,69 @@
+---
+- name: Read the configured timezone
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - show
+      - --property=Timezone
+      - --value
+  register: identity_timezone
+  changed_when: false
+  check_mode: false
+
+- name: Set the configured timezone
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - set-timezone
+      - "{{ provisioning_timezone }}"
+  when: identity_timezone.stdout != provisioning_timezone
+  changed_when: true
+
+- name: Read the NTP setting
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - show
+      - --property=NTP
+      - --value
+  register: identity_ntp
+  changed_when: false
+  check_mode: false
+
+- name: Enable system NTP
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - set-ntp
+      - "true"
+  when: identity_ntp.stdout | lower not in ["yes", "true"]
+  changed_when: true
+
+- name: Set the permanent hostname
+  ansible.builtin.hostname:
+    name: "{{ desired_hostname }}"
+
+- name: Keep the local hostname resolvable
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s+'
+    line: "127.0.1.1 {{ desired_hostname }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the resulting hostname
+  ansible.builtin.command:
+    argv:
+      - /bin/hostname
+  register: identity_resulting_hostname
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Verify the resulting hostname
+  ansible.builtin.assert:
+    that:
+      - identity_resulting_hostname.stdout == desired_hostname
+    fail_msg: "The running hostname did not change to {{ desired_hostname }}."
+  when: not ansible_check_mode

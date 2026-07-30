@@ -38,6 +38,42 @@
       failed_when: false
       check_mode: false
 
+    - name: Read the Jetson model
+      ansible.builtin.slurp:
+        path: /proc/device-tree/model
+      register: audit_jetson_model
+      failed_when: false
+
+    - name: Read the Jetson serial number
+      ansible.builtin.slurp:
+        path: /proc/device-tree/serial-number
+      register: audit_jetson_serial
+      failed_when: false
+
+    - name: Read block devices
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsblk
+          - --output
+          - NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,SERIAL
+      register: audit_block_devices
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read root mount details
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/findmnt
+          - --noheadings
+          - --output
+          - SOURCE,FSTYPE,OPTIONS
+          - /
+      register: audit_root_mount
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Read network addresses
       ansible.builtin.command:
         argv:
@@ -77,11 +113,72 @@
       failed_when: false
       check_mode: false
 
+    - name: Find netplan files
+      ansible.builtin.find:
+        paths:
+          - /etc/netplan
+        patterns:
+          - "*.yaml"
+          - "*.yml"
+        file_type: file
+        recurse: false
+      register: audit_netplan_files
+      failed_when: false
+
+    - name: Read netplan files
+      ansible.builtin.slurp:
+        path: "{{ item.path }}"
+      loop: "{{ audit_netplan_files.files | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: audit_netplan_contents
+      failed_when: false
+
+    - name: Read wireless interface state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+      register: audit_wireless
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Read USB devices
       ansible.builtin.command:
         argv:
           - /usr/bin/lsusb
       register: audit_usb
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read USB topology
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsusb
+          - --tree
+      register: audit_usb_tree
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the 8821au module
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/modinfo
+          - 8821au
+      register: audit_wifi_module
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read DKMS state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/dkms
+          - status
+      register: audit_dkms
       changed_when: false
       failed_when: false
       check_mode: false
@@ -106,6 +203,16 @@
       failed_when: false
       check_mode: false
 
+    - name: Read Tailscale version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/tailscale
+          - version
+      register: audit_tailscale_version
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Read Docker version
       ansible.builtin.command:
         argv:
@@ -123,6 +230,52 @@
           - compose
           - version
       register: audit_compose
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker engine configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - info
+      register: audit_docker_info
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker containers
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - ps
+          - --all
+          - --format
+          - "{{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Image{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}"
+      register: audit_docker_containers
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NVIDIA container runtime version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nvidia-container-runtime
+          - --version
+      register: audit_nvidia_runtime
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read important service enablement
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/systemctl
+          - is-enabled
+          - NetworkManager.service
+          - docker.service
+          - tailscaled.service
+      register: audit_enabled_services
       changed_when: false
       failed_when: false
       check_mode: false
@@ -149,6 +302,16 @@
       failed_when: false
       check_mode: false
 
+    - name: Read provisioning account groups
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/id
+          - "{{ provisioning_user }}"
+      register: audit_user_groups
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Create the local report directory
       ansible.builtin.file:
         path: "{{ playbook_dir }}/../artifacts"
@@ -158,7 +321,7 @@
 
     - name: Render the local audit report
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../templates/audit-report.md.j2"
+        src: audit-report.md.j2
         dest: "{{ playbook_dir }}/../artifacts/{{ inventory_hostname }}-audit.md"
         mode: "0640"
       delegate_to: localhost

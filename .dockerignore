@@ -1,0 +1,16 @@
+.git
+.gitignore
+
+AGENTS.md
+DOCS.md
+TODO.md
+
+artifacts
+inventory/secrets.yml
+inventory/group_vars/local.yml
+inventory/group_vars/vault.yml
+inventory/host_vars/*/secrets.yml
+
+__pycache__
+*.pyc
+*.retry

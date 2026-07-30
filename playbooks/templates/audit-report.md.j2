@@ -1,6 +1,7 @@
 # {{ inventory_hostname }} Jetson audit
 
 Collected: {{ ansible_facts.date_time.iso8601 }}
+Audit schema: `{{ audit_schema_version }}`
 
 ## Inventory expectation
 
@@ -20,6 +21,11 @@ Collected: {{ ansible_facts.date_time.iso8601 }}
 - Kernel: `{{ ansible_facts.kernel }}`
 - Memory: {{ ansible_facts.memtotal_mb }} MiB
 
+### Jetson identity
+
+- Model: `{{ (audit_jetson_model.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+- Serial: `{{ (audit_jetson_serial.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+
 ### Jetson Linux release
 
 ```text
@@ -30,6 +36,24 @@ Collected: {{ ansible_facts.date_time.iso8601 }}
 
 ```text
 {{ audit_filesystems.stdout | default("command unavailable", true) }}
+```
+
+### Block devices
+
+```text
+{{ audit_block_devices.stdout | default("command unavailable", true) }}
+```
+
+### Root mount
+
+```text
+{{ audit_root_mount.stdout | default("command unavailable", true) }}
+```
+
+### Provisioning account
+
+```text
+{{ audit_user_groups.stdout | default("command unavailable", true) }}
 ```
 
 ## Network
@@ -55,9 +79,31 @@ secrets.
 {{ audit_nm_connections.stdout | default("command unavailable", true) }}
 ```
 
+### Netplan
+
+{% if audit_netplan_contents.results | default([]) | length == 0 %}
+No readable netplan files were found.
+{% else %}
+{% for result in audit_netplan_contents.results %}
+#### `{{ result.item.path }}`
+
+```yaml
+{{ result.content | default("") | b64decode }}
+```
+{% endfor %}
+{% endif %}
+
+### Wireless interfaces
+
+```text
+{{ audit_wireless.stdout | default("command unavailable", true) }}
+```
+
 ### Tailscale
 
 ```text
+{{ audit_tailscale_version.stdout | default("command unavailable", true) }}
+
 {{ audit_tailscale.stdout | default("command unavailable", true) }}
 ```
 
@@ -67,6 +113,24 @@ secrets.
 
 ```text
 {{ audit_usb.stdout | default("command unavailable", true) }}
+```
+
+### USB topology
+
+```text
+{{ audit_usb_tree.stdout | default("command unavailable", true) }}
+```
+
+### Wi-Fi kernel module
+
+```text
+{{ audit_wifi_module.stdout | default("8821au is unavailable", true) }}
+```
+
+### DKMS
+
+```text
+{{ audit_dkms.stdout | default("DKMS is unavailable or empty", true) }}
 ```
 
 ## Time synchronisation
@@ -87,6 +151,32 @@ secrets.
 
 ```text
 {{ audit_compose.stdout | default("command unavailable or access denied", true) }}
+```
+
+### Engine configuration
+
+```text
+{{ audit_docker_info.stdout | default("command unavailable or access denied", true) }}
+```
+
+### Containers
+
+```text
+{{ audit_docker_containers.stdout | default("command unavailable or access denied", true) }}
+```
+
+### NVIDIA container runtime
+
+```text
+{{ audit_nvidia_runtime.stdout | default("runtime unavailable", true) }}
+```
+
+## Service state
+
+### Important enabled services
+
+```text
+{{ audit_enabled_services.stdout | default("service information unavailable", true) }}
 ```
 
 ## Failed system services

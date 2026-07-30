@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage()
+{
+    cat >&2 <<'EOF'
+Usage: provision-dog <dog1|dog2> <ssh-address> <identity|access> [--check|--apply]
+
+The default is --check. Use --apply only after reviewing the audit report and
+the check-mode diff for this dog.
+EOF
+}
+
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+    usage
+    exit 2
+fi
+
+dog_name=$1
+ssh_address=$2
+stage=$3
+mode=${4:---check}
+
+case "$dog_name" in
+    dog1|dog2)
+        ;;
+    *)
+        echo "Unknown dog '$dog_name'; add it to inventory first." >&2
+        exit 2
+        ;;
+esac
+
+case "$ssh_address" in
+    ""|-*)
+        echo "The SSH address must be an IP address or hostname." >&2
+        exit 2
+        ;;
+esac
+
+case "$stage" in
+    identity|access)
+        ;;
+    *)
+        echo "Stage must be 'identity' or 'access'." >&2
+        exit 2
+        ;;
+esac
+
+case "$mode" in
+    --check|--apply)
+        ;;
+    *)
+        echo "Mode must be --check or --apply." >&2
+        exit 2
+        ;;
+esac
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+audit_report="$project_dir/artifacts/${dog_name}-audit.md"
+
+if [[ ! -f $audit_report ]]; then
+    echo "Missing $audit_report; audit this dog before provisioning it." >&2
+    exit 1
+fi
+
+audit_schema=$(scripts/control ansible-inventory \
+    --host "$dog_name" |
+    scripts/control python3 -c \
+        'import json, sys; print(json.load(sys.stdin)["audit_schema_version"])')
+
+if ! grep -Fq "Audit schema: \`$audit_schema\`" "$audit_report"; then
+    echo "The audit report is from an older schema; audit $dog_name again." >&2
+    exit 1
+fi
+
+playbook_args=(
+    playbooks/provision.yml
+    --limit "$dog_name"
+    --diff
+    --extra-vars "ansible_host=$ssh_address"
+    --extra-vars "ansible_ssh_common_args=-o HostKeyAlias=${dog_name}-direct"
+    --extra-vars "provisioning_confirmed=$dog_name"
+    --extra-vars "provisioning_stage=$stage"
+)
+
+if [[ $mode == --check ]]; then
+    playbook_args+=(--check)
+else
+    echo "Applying '$stage' provisioning to $dog_name at $ssh_address." >&2
+fi
+
+cd "$project_dir"
+exec scripts/control ansible-playbook "${playbook_args[@]}"

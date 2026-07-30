@@ -1,0 +1,24 @@
+#!/bin/sh
+
+set -eu
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+
+cd "$project_dir"
+
+scripts/control yamllint .
+scripts/control ansible-lint playbooks
+scripts/control shellcheck \
+    scripts/audit-dog \
+    scripts/build-control \
+    scripts/check \
+    scripts/control \
+    scripts/create-vault \
+    scripts/edit-vault \
+    scripts/provision-dog
+scripts/control python3 scripts/validate_inventory.py
+scripts/control python3 scripts/validate_controller_lock.py
+scripts/control python3 -m unittest discover --start-directory tests
+scripts/control ansible-playbook --syntax-check playbooks/audit.yml
+scripts/control ansible-playbook --syntax-check playbooks/provision.yml

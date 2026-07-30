@@ -13,4 +13,5 @@ artifacts/
 *.pem
 inventory/secrets.yml
 inventory/group_vars/vault.yml
+inventory/group_vars/local.yml
 inventory/host_vars/*/secrets.yml
