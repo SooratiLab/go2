@@ -1,0 +1,55 @@
+x-go2-common: &go2-common
+  build:
+    context: .
+    args:
+      UNITREE_ROS2_COMMIT: ${UNITREE_ROS2_COMMIT:-668d1ec5a05d1c38d3306bdca7d59f2ba3581a88}
+  image: go2-control-humble:${IMAGE_TAG:-latest}
+  network_mode: host
+  init: true
+  environment: &go2-environment
+    RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+    CYCLONEDDS_INTERFACE: ${CYCLONEDDS_INTERFACE:-eth0}
+
+services:
+  # Safe default: subscribe to robot state and report whether DDS traffic is
+  # arriving. This service has no Unitree command publisher.
+  state-monitor:
+    <<: *go2-common
+    container_name: go2-state-monitor
+    command:
+      - state-monitor
+      - --ros-args
+      - -p
+      - state_topic:=${GO2_STATE_TOPIC:-/lf/sportmodestate}
+      - -p
+      - message_timeout:=${STATE_MESSAGE_TIMEOUT:-3.0}
+    restart: unless-stopped
+
+  # Optional boundary from a generic Bool stop request to Unitree StopMove.
+  # It remains a dry run unless ACTUATION_ENABLED is explicitly true.
+  stop-adapter:
+    <<: *go2-common
+    container_name: go2-stop-adapter
+    command:
+      - stop-adapter
+      - --ros-args
+      - -p
+      - enabled:=${ACTUATION_ENABLED:-false}
+      - -p
+      - stop_topic:=${STOP_REQUEST_TOPIC:-/online_perception/stop_requested}
+      - -p
+      - status_topic:=${ACTUATION_STATUS_TOPIC:-/go2_control/actuation_status}
+      - -p
+      - repeat_interval:=${STOP_REPEAT_INTERVAL:-1.0}
+      - -p
+      - request_timeout:=${STOP_REQUEST_TIMEOUT:-2.5}
+    restart: unless-stopped
+    profiles: ["control"]
+
+  tools:
+    <<: *go2-common
+    container_name: go2-control-tools
+    command: ["shell", "-lc", "exec sleep infinity"]
+    profiles: ["tools"]
+

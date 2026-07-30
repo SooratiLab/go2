@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_dir"
+
+bash -n entrypoint.sh scripts/check
+python3 -m compileall -q go2_control
+python3 -m pytest -q tests
+docker compose config --quiet
+

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CycloneDDS>
+  <Domain>
+    <General>
+      <Interfaces>
+        <NetworkInterface
+          name="${CYCLONEDDS_INTERFACE}"
+          priority="default"
+          multicast="default"/>
+      </Interfaces>
+    </General>
+  </Domain>
+</CycloneDDS>
+
