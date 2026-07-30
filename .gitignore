@@ -1,0 +1,16 @@
+# Local Python and Ansible state
+.venv/
+__pycache__/
+*.pyc
+*.retry
+
+# Audit output can contain hostnames, addresses and package inventories.
+artifacts/
+
+# Credentials and machine-local configuration
+.env
+*.key
+*.pem
+inventory/secrets.yml
+inventory/group_vars/vault.yml
+inventory/host_vars/*/secrets.yml

@@ -1,0 +1,49 @@
+#!/bin/sh
+
+set -eu
+
+usage()
+{
+    echo "Usage: $0 <dog1|dog2> <ssh-address>" >&2
+    echo "Example: $0 dog1 192.168.123.18" >&2
+}
+
+if [ "$#" -ne 2 ]; then
+    usage
+    exit 2
+fi
+
+dog_name=$1
+ssh_address=$2
+
+case "$dog_name" in
+    dog1|dog2)
+        ;;
+    *)
+        echo "Unknown dog '$dog_name'; add it to inventory before auditing it." >&2
+        exit 2
+        ;;
+esac
+
+case "$ssh_address" in
+    ""|-*)
+        echo "The SSH address must be an IP address or hostname." >&2
+        exit 2
+        ;;
+esac
+
+if ! command -v ansible-playbook >/dev/null 2>&1; then
+    echo "ansible-playbook is not installed on this laptop." >&2
+    exit 127
+fi
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+
+cd "$project_dir"
+
+exec ansible-playbook \
+    playbooks/audit.yml \
+    --limit "$dog_name" \
+    --extra-vars "ansible_host=$ssh_address" \
+    --extra-vars "ansible_ssh_common_args=-o HostKeyAlias=${dog_name}-direct"

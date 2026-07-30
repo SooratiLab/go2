@@ -1,0 +1,164 @@
+---
+- name: Audit one Go2 Jetson
+  hosts: go2
+  gather_facts: false
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Refuse a multi-dog audit
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+        fail_msg: >-
+          Audit exactly one dog with --limit. The dogs can share the same
+          direct-Ethernet address, so an unrestricted run is unsafe.
+      run_once: true
+      delegate_to: localhost
+
+    - name: Gather system facts
+      ansible.builtin.setup:
+
+    - name: Check the inventory architecture
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture == expected_architecture
+        fail_msg: >-
+          Expected {{ expected_architecture }}, found
+          {{ ansible_facts.architecture }}. Confirm this is the intended
+          Jetson before provisioning it.
+
+  tasks:
+    - name: Read the Jetson Linux release
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - /etc/nv_tegra_release
+      register: audit_l4t
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read network addresses
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/ip
+          - -brief
+          - address
+          - show
+      register: audit_addresses
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read routing tables
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/ip
+          - route
+          - show
+          - table
+          - all
+      register: audit_routes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NetworkManager connection metadata
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --terse
+          - --fields
+          - NAME,UUID,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY
+          - connection
+          - show
+      register: audit_nm_connections
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read USB devices
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsusb
+      register: audit_usb
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read time synchronisation state
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/timedatectl
+          - status
+      register: audit_time
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Tailscale state
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/tailscale
+          - status
+      register: audit_tailscale
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - version
+      register: audit_docker
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker Compose version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - compose
+          - version
+      register: audit_compose
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read failed system services
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/systemctl
+          - --failed
+          - --no-legend
+          - --no-pager
+      register: audit_failed_services
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read filesystem usage
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/df
+          - -h
+      register: audit_filesystems
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create the local report directory
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../artifacts"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+
+    - name: Render the local audit report
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/audit-report.md.j2"
+        dest: "{{ playbook_dir }}/../artifacts/{{ inventory_hostname }}-audit.md"
+        mode: "0640"
+      delegate_to: localhost

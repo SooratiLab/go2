@@ -1,0 +1,102 @@
+# {{ inventory_hostname }} Jetson audit
+
+Collected: {{ ansible_facts.date_time.iso8601 }}
+
+## Inventory expectation
+
+- Desired hostname: `{{ desired_hostname }}`
+- Expected architecture: `{{ expected_architecture }}`
+- Go2/internal address: `{{ go2_internal_address }}`
+- Livox host address: `{{ livox_host_address }}`
+- Attached Livox device address: `{{ livox_device_address }}`
+- Field Wi-Fi address: `{{ field_wifi_address }}`
+- Wi-Fi cloned MAC: `{{ wifi_cloned_mac }}`
+
+## System
+
+- Reported hostname: `{{ ansible_facts.hostname }}`
+- Distribution: `{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}`
+- Architecture: `{{ ansible_facts.architecture }}`
+- Kernel: `{{ ansible_facts.kernel }}`
+- Memory: {{ ansible_facts.memtotal_mb }} MiB
+
+### Jetson Linux release
+
+```text
+{{ audit_l4t.stdout | default("command unavailable", true) }}
+```
+
+### Filesystems
+
+```text
+{{ audit_filesystems.stdout | default("command unavailable", true) }}
+```
+
+## Network
+
+### Addresses
+
+```text
+{{ audit_addresses.stdout | default("command unavailable", true) }}
+```
+
+### Routes
+
+```text
+{{ audit_routes.stdout | default("command unavailable", true) }}
+```
+
+### NetworkManager profiles
+
+The audit intentionally excludes Wi-Fi passwords and other connection
+secrets.
+
+```text
+{{ audit_nm_connections.stdout | default("command unavailable", true) }}
+```
+
+### Tailscale
+
+```text
+{{ audit_tailscale.stdout | default("command unavailable", true) }}
+```
+
+## Hardware
+
+### USB devices
+
+```text
+{{ audit_usb.stdout | default("command unavailable", true) }}
+```
+
+## Time synchronisation
+
+```text
+{{ audit_time.stdout | default("command unavailable", true) }}
+```
+
+## Containers
+
+### Docker
+
+```text
+{{ audit_docker.stdout | default("command unavailable or access denied", true) }}
+```
+
+### Docker Compose
+
+```text
+{{ audit_compose.stdout | default("command unavailable or access denied", true) }}
+```
+
+## Failed system services
+
+```text
+{{ audit_failed_services.stdout | default("none reported", true) }}
+```
+
+## Review
+
+This report records observed state; it does not declare the machine ready.
+Before provisioning, compare interface names, addresses, routes, USB devices,
+Jetson Linux release and attached sensor address with the physical dog.

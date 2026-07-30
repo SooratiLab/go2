@@ -1,0 +1,9 @@
+---
+dog_number: 2
+desired_hostname: go2-dog2
+
+wifi_cloned_mac: "58:04:4f:d7:8c:fa"
+field_wifi_address: 192.168.50.11
+
+# This belongs to the attached MID-360. Change it if the sensors are swapped.
+livox_device_address: 192.168.1.120
