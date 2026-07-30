@@ -1,3 +1,6 @@
+# IDE
+.vscode/
+
 # Local Python and Ansible state
 .venv/
 __pycache__/
@@ -15,3 +18,7 @@ inventory/secrets.yml
 inventory/group_vars/vault.yml
 inventory/group_vars/local.yml
 inventory/host_vars/*/secrets.yml
+
+# Ignore all non-readme local documentation files
+*.md
+!README.md
