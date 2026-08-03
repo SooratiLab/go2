@@ -20,5 +20,9 @@ scripts/control shellcheck \
 scripts/control python3 scripts/validate_inventory.py
 scripts/control python3 scripts/validate_controller_lock.py
 scripts/control python3 -m unittest discover --start-directory tests
+scripts/control ansible localhost \
+    --connection=local \
+    --module-name=debug \
+    --args 'msg={{ "password: hidden" | sanitize_netplan_yaml }}' >/dev/null
 scripts/control ansible-playbook --syntax-check playbooks/audit.yml
 scripts/control ansible-playbook --syntax-check playbooks/provision.yml

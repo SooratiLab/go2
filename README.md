@@ -82,6 +82,9 @@ scripts/audit-dog dog1 192.168.123.18
 The wrapper refuses unknown dog names and the playbook refuses to run against
 more than one host. It reads system state and writes
 `artifacts/dog1-audit.md` on the laptop; it does not alter the Jetson.
+Credential-like values in Netplan files are redacted before they enter the
+report. A Netplan file that cannot be parsed safely is omitted rather than
+copied verbatim.
 
 The same command can later use a verified Tailscale MagicDNS name:
 

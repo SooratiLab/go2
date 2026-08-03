@@ -133,6 +133,7 @@
         label: "{{ item.path }}"
       register: audit_netplan_contents
       failed_when: false
+      no_log: true
 
     - name: Read wireless interface state
       ansible.builtin.command:

@@ -81,6 +81,9 @@ secrets.
 
 ### Netplan
 
+Credential-like values are replaced with `REDACTED`. If a file cannot be
+parsed safely, its contents are omitted rather than copied into this report.
+
 {% if audit_netplan_contents.results | default([]) | length == 0 %}
 No readable netplan files were found.
 {% else %}
@@ -88,7 +91,7 @@ No readable netplan files were found.
 #### `{{ result.item.path }}`
 
 ```yaml
-{{ result.content | default("") | b64decode }}
+{{ result.content | default("") | b64decode | sanitize_netplan_yaml }}
 ```
 {% endfor %}
 {% endif %}
