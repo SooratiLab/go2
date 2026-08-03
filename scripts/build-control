@@ -5,8 +5,12 @@ set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 project_dir=$(dirname -- "$script_dir")
 image_name=go2-provisioning-control:2.19.11
+controller_uid=$(id -u)
+controller_gid=$(id -g)
 
 exec docker build \
     --file "$project_dir/docker/controller.Dockerfile" \
     --tag "$image_name" \
+    --build-arg "CONTROLLER_UID=$controller_uid" \
+    --build-arg "CONTROLLER_GID=$controller_gid" \
     "$project_dir"

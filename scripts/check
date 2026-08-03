@@ -20,6 +20,8 @@ scripts/control shellcheck \
 scripts/control python3 scripts/validate_inventory.py
 scripts/control python3 scripts/validate_controller_lock.py
 scripts/control python3 -m unittest discover --start-directory tests
+scripts/control python3 -c \
+    'import os, pwd; assert pwd.getpwuid(os.getuid()).pw_name == "ansible"'
 scripts/control ansible localhost \
     --connection=local \
     --module-name=debug \

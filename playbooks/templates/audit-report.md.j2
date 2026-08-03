@@ -1,3 +1,16 @@
+{% macro command_output(result, fallback) %}
+{% set stdout = result.stdout | default("") | trim %}
+{% set stderr = result.stderr | default("") | trim %}
+{% if stdout %}{{ stdout }}{% endif %}
+{% if stderr %}{% if stdout %}
+
+{% endif %}[stderr]
+{{ stderr }}{% endif %}
+{% if not stdout and not stderr %}{{ fallback }}{% endif %}
+{% if result.rc is defined and result.rc != 0 %}
+
+[exit status: {{ result.rc }}]{% endif %}
+{% endmacro %}
 # {{ inventory_hostname }} Jetson audit
 
 Collected: {{ ansible_facts.date_time.iso8601 }}
@@ -35,25 +48,25 @@ Audit schema: `{{ audit_schema_version }}`
 ### Filesystems
 
 ```text
-{{ audit_filesystems.stdout | default("command unavailable", true) }}
+{{ command_output(audit_filesystems, "command unavailable") }}
 ```
 
 ### Block devices
 
 ```text
-{{ audit_block_devices.stdout | default("command unavailable", true) }}
+{{ command_output(audit_block_devices, "command unavailable") }}
 ```
 
 ### Root mount
 
 ```text
-{{ audit_root_mount.stdout | default("command unavailable", true) }}
+{{ command_output(audit_root_mount, "command unavailable") }}
 ```
 
 ### Provisioning account
 
 ```text
-{{ audit_user_groups.stdout | default("command unavailable", true) }}
+{{ command_output(audit_user_groups, "command unavailable") }}
 ```
 
 ## Network
@@ -61,13 +74,13 @@ Audit schema: `{{ audit_schema_version }}`
 ### Addresses
 
 ```text
-{{ audit_addresses.stdout | default("command unavailable", true) }}
+{{ command_output(audit_addresses, "command unavailable") }}
 ```
 
 ### Routes
 
 ```text
-{{ audit_routes.stdout | default("command unavailable", true) }}
+{{ command_output(audit_routes, "command unavailable") }}
 ```
 
 ### NetworkManager profiles
@@ -76,7 +89,7 @@ The audit intentionally excludes Wi-Fi passwords and other connection
 secrets.
 
 ```text
-{{ audit_nm_connections.stdout | default("command unavailable", true) }}
+{{ command_output(audit_nm_connections, "command unavailable") }}
 ```
 
 ### Netplan
@@ -99,15 +112,15 @@ No readable netplan files were found.
 ### Wireless interfaces
 
 ```text
-{{ audit_wireless.stdout | default("command unavailable", true) }}
+{{ command_output(audit_wireless, "command unavailable") }}
 ```
 
 ### Tailscale
 
 ```text
-{{ audit_tailscale_version.stdout | default("command unavailable", true) }}
+{{ command_output(audit_tailscale_version, "command unavailable") }}
 
-{{ audit_tailscale.stdout | default("command unavailable", true) }}
+{{ command_output(audit_tailscale, "command unavailable") }}
 ```
 
 ## Hardware
@@ -115,31 +128,31 @@ No readable netplan files were found.
 ### USB devices
 
 ```text
-{{ audit_usb.stdout | default("command unavailable", true) }}
+{{ command_output(audit_usb, "command unavailable") }}
 ```
 
 ### USB topology
 
 ```text
-{{ audit_usb_tree.stdout | default("command unavailable", true) }}
+{{ command_output(audit_usb_tree, "command unavailable") }}
 ```
 
 ### Wi-Fi kernel module
 
 ```text
-{{ audit_wifi_module.stdout | default("8821au is unavailable", true) }}
+{{ command_output(audit_wifi_module, "8821au is unavailable") }}
 ```
 
 ### DKMS
 
 ```text
-{{ audit_dkms.stdout | default("DKMS is unavailable or empty", true) }}
+{{ command_output(audit_dkms, "DKMS is unavailable or empty") }}
 ```
 
 ## Time synchronisation
 
 ```text
-{{ audit_time.stdout | default("command unavailable", true) }}
+{{ command_output(audit_time, "command unavailable") }}
 ```
 
 ## Containers
@@ -147,31 +160,31 @@ No readable netplan files were found.
 ### Docker
 
 ```text
-{{ audit_docker.stdout | default("command unavailable or access denied", true) }}
+{{ command_output(audit_docker, "command unavailable or access denied") }}
 ```
 
 ### Docker Compose
 
 ```text
-{{ audit_compose.stdout | default("command unavailable or access denied", true) }}
+{{ command_output(audit_compose, "command unavailable or access denied") }}
 ```
 
 ### Engine configuration
 
 ```text
-{{ audit_docker_info.stdout | default("command unavailable or access denied", true) }}
+{{ command_output(audit_docker_info, "command unavailable or access denied") }}
 ```
 
 ### Containers
 
 ```text
-{{ audit_docker_containers.stdout | default("command unavailable or access denied", true) }}
+{{ command_output(audit_docker_containers, "command unavailable or access denied") }}
 ```
 
 ### NVIDIA container runtime
 
 ```text
-{{ audit_nvidia_runtime.stdout | default("runtime unavailable", true) }}
+{{ command_output(audit_nvidia_runtime, "runtime unavailable") }}
 ```
 
 ## Service state
@@ -179,13 +192,13 @@ No readable netplan files were found.
 ### Important enabled services
 
 ```text
-{{ audit_enabled_services.stdout | default("service information unavailable", true) }}
+{{ command_output(audit_enabled_services, "service information unavailable") }}
 ```
 
 ## Failed system services
 
 ```text
-{{ audit_failed_services.stdout | default("none reported", true) }}
+{{ command_output(audit_failed_services, "none reported") }}
 ```
 
 ## Review

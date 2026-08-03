@@ -70,7 +70,10 @@ scripts/build-control
 The image contains Python 3.13, `ansible-core` 2.19.11 and the repository
 linters. This Ansible release still supports the Python 3.8 interpreter on
 the current JetPack 5 dogs. Nothing is installed into the laptop's system
-Python. The Python base image is pinned by digest and the complete dependency
+Python. The build records the invoking user's numeric UID and GID in the
+controller so SSH and generated artifacts work without running the container
+as root. Rebuild the image when using the checkout from a different local
+account. The Python base image is pinned by digest and the complete dependency
 set is recorded in `requirements-controller.lock`.
 
 Run an audit by naming exactly one inventory dog and its reachable address:
@@ -79,12 +82,23 @@ Run an audit by naming exactly one inventory dog and its reachable address:
 scripts/audit-dog dog1 192.168.123.18
 ```
 
+If the initial image accepts only a password, let the wrapper prompt on the
+laptop and create a short-lived authenticated SSH socket:
+
+```bash
+scripts/audit-dog dog1 192.168.123.18 --ask-pass
+```
+
+The password is not passed into the controller or written to disk. The socket
+is closed when the audit finishes.
+
 The wrapper refuses unknown dog names and the playbook refuses to run against
 more than one host. It reads system state and writes
 `artifacts/dog1-audit.md` on the laptop; it does not alter the Jetson.
 Credential-like values in Netplan files are redacted before they enter the
 report. A Netplan file that cannot be parsed safely is omitted rather than
-copied verbatim.
+copied verbatim. Failed diagnostic commands include their standard error and
+exit status so missing software can be distinguished from insufficient access.
 
 The same command can later use a verified Tailscale MagicDNS name:
 

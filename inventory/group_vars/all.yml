@@ -1,7 +1,7 @@
 ---
 ansible_user: unitree
 ansible_python_interpreter: /usr/bin/python3
-audit_schema_version: 2
+audit_schema_version: 3
 
 # These addresses are common because the Ethernet network is isolated inside
 # each dog. They must not provide a default route or DNS service.
