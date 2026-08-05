@@ -1,0 +1,421 @@
+---
+- name: Check Wi-Fi inventory policy
+  ansible.builtin.assert:
+    that:
+      - wifi_adapter_usb_id is match("^[0-9a-f]{4}:[0-9a-f]{4}$")
+      - wifi_driver_module is string
+      - wifi_driver_module | length > 0
+      - wifi_interface is string
+      - wifi_interface | length > 0
+      - wifi_connection_name is string
+      - wifi_connection_name | length > 0
+      - wifi_ssid is string
+      - wifi_ssid | length > 0
+      - wifi_band in ["", "a", "bg"]
+      - wifi_cloned_mac is match("^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$")
+      - wifi_nm_powersave == 2
+    fail_msg: "The selected dog has incomplete or invalid Wi-Fi policy."
+
+- name: Check NetworkManager is active
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/systemctl
+      - is-active
+      - NetworkManager.service
+  register: wifi_networkmanager
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require active NetworkManager
+  ansible.builtin.assert:
+    that:
+      - wifi_networkmanager.rc == 0
+      - wifi_networkmanager.stdout == "active"
+    fail_msg: >-
+      NetworkManager is not active. Do not write a connection profile until
+      the image's network backend and recovery path have been reviewed.
+
+- name: Check the expected USB Wi-Fi adapter
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/lsusb
+      # util-linux on JetPack accepts the vendor:product selector with -d;
+      # its long --device form is interpreted as a bus/device selector.
+      - -d
+      - "{{ wifi_adapter_usb_id }}"
+  register: wifi_usb_adapter
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require the expected USB Wi-Fi adapter
+  ansible.builtin.assert:
+    that:
+      - wifi_usb_adapter.rc == 0
+    fail_msg: >-
+      USB adapter {{ wifi_adapter_usb_id }} is absent. Check the physical
+      adapter and USB topology before installing or changing a driver.
+
+- name: Check the Wi-Fi interface
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ wifi_interface }}"
+  register: wifi_interface_path
+  check_mode: false
+
+- name: Require a driver-created Wi-Fi interface
+  ansible.builtin.assert:
+    that:
+      - wifi_interface_path.stat.exists
+    fail_msg: >-
+      {{ wifi_interface }} is absent although USB adapter
+      {{ wifi_adapter_usb_id }} is present. Audit the loaded module and stage
+      the pinned kernel-matched driver before configuring NetworkManager.
+
+- name: Read the loaded Wi-Fi driver
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/readlink
+      - --canonicalize
+      - "/sys/class/net/{{ wifi_interface }}/device/driver/module"
+  register: wifi_loaded_driver
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require the expected loaded Wi-Fi driver
+  ansible.builtin.assert:
+    that:
+      - wifi_loaded_driver.rc == 0
+      - (wifi_loaded_driver.stdout | basename) == wifi_driver_module
+    fail_msg: >-
+      Expected {{ wifi_driver_module }} on {{ wifi_interface }}, found
+      {{ wifi_loaded_driver.stdout | default("no loaded module", true) }}.
+      Stop before changing a profile for an unknown driver.
+
+- name: Check whether the managed Wi-Fi profile exists
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/nmcli
+      - connection
+      - show
+      - "{{ wifi_connection_name }}"
+  register: wifi_existing_profile
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Record whether the managed profile exists
+  ansible.builtin.set_fact:
+    wifi_profile_exists: "{{ wifi_existing_profile.rc == 0 }}"
+
+- name: Select credentials for a missing profile
+  ansible.builtin.set_fact:
+    wifi_selected_credentials: >-
+      {{ (wifi_credentials | default({})).get(wifi_credential_key, {}) }}
+  no_log: true
+
+- name: Require credentials before creating a profile
+  ansible.builtin.assert:
+    that:
+      - wifi_selected_credentials.ssid | default("") == wifi_ssid
+      - wifi_selected_credentials.password | default("") | length > 0
+    fail_msg: >-
+      {{ wifi_connection_name }} is absent. Load the encrypted secrets file
+      with --ask-vault-pass before applying the Wi-Fi stage.
+  when:
+    - not wifi_profile_exists
+    - not ansible_check_mode
+  no_log: true
+
+- name: Report the Wi-Fi changes in check mode
+  ansible.builtin.debug:
+    msg: >-
+      Profile {{ wifi_connection_name }} will be
+      {{ "updated" if wifi_profile_exists else "created after credentials are loaded" }}
+      for {{ wifi_interface }} with cloned MAC {{ wifi_cloned_mac }},
+      {{ wifi_band if wifi_band else "automatic" }} band selection, automatic
+      BSSID roaming and NetworkManager power saving disabled.
+  when: ansible_check_mode
+
+- name: Apply the guarded Wi-Fi profile
+  when: not ansible_check_mode
+  block:
+    - name: Name the rollback resources
+      ansible.builtin.set_fact:
+        wifi_backup_connection: >-
+          {{ wifi_connection_name }}-provisioning-backup-{{ ansible_date_time.epoch }}
+        wifi_rollback_unit: >-
+          go2-wifi-profile-rollback-{{ ansible_date_time.epoch }}
+        wifi_rollback_script: >-
+          /run/go2-wifi-profile-rollback-{{ ansible_date_time.epoch }}.sh
+
+    - name: Clone the existing profile for rollback
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - connection
+          - clone
+          - "{{ wifi_connection_name }}"
+          - "{{ wifi_backup_connection }}"
+      when: wifi_profile_exists
+      changed_when: true
+      no_log: true
+
+    - name: Write the timed rollback script
+      ansible.builtin.copy:
+        dest: "{{ wifi_rollback_script }}"
+        owner: root
+        group: root
+        mode: "0700"
+        content: |
+          #!/bin/sh
+          set -u
+          /usr/bin/nmcli connection down {{ wifi_connection_name | quote }} || true
+          /usr/bin/nmcli connection delete {{ wifi_connection_name | quote }} || true
+          {% if wifi_profile_exists %}
+          if /usr/bin/nmcli connection show \
+              {{ wifi_backup_connection | quote }} >/dev/null 2>&1; then
+              /usr/bin/nmcli connection modify {{ wifi_backup_connection | quote }} \
+                  connection.id {{ wifi_connection_name | quote }}
+              /usr/bin/nmcli connection up {{ wifi_connection_name | quote }} \
+                  ifname {{ wifi_interface | quote }}
+          fi
+          {% endif %}
+
+    - name: Schedule Wi-Fi rollback
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/systemd-run
+          - "--unit={{ wifi_rollback_unit }}"
+          - --on-active=10m
+          - "{{ wifi_rollback_script }}"
+      changed_when: true
+
+    - name: Create a missing Wi-Fi profile
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - connection
+          - add
+          - type
+          - wifi
+          - ifname
+          - "{{ wifi_interface }}"
+          - con-name
+          - "{{ wifi_connection_name }}"
+          - ssid
+          - "{{ wifi_ssid }}"
+      when: not wifi_profile_exists
+      changed_when: true
+
+    - name: Configure credentials on a new profile
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - connection
+          - modify
+          - "{{ wifi_connection_name }}"
+          - wifi-sec.key-mgmt
+          - wpa-psk
+          - wifi-sec.psk
+          - "{{ wifi_selected_credentials.password }}"
+      when: not wifi_profile_exists
+      changed_when: true
+      no_log: true
+
+    - name: Configure Wi-Fi identity and radio policy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - connection
+          - modify
+          - "{{ wifi_connection_name }}"
+          - connection.autoconnect
+          - "yes"
+          - 802-11-wireless.ssid
+          - "{{ wifi_ssid }}"
+          - 802-11-wireless.bssid
+          - ""
+          - 802-11-wireless.band
+          - "{{ wifi_band }}"
+          - 802-11-wireless.cloned-mac-address
+          - "{{ wifi_cloned_mac }}"
+          - 802-11-wireless.powersave
+          - "{{ wifi_nm_powersave | string }}"
+          - ipv4.method
+          - auto
+          - ipv4.never-default
+          - "no"
+          - ipv6.method
+          - auto
+      changed_when: true
+
+    - name: Activate the managed Wi-Fi profile
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --wait
+          - "30"
+          - connection
+          - up
+          - "{{ wifi_connection_name }}"
+          - ifname
+          - "{{ wifi_interface }}"
+      changed_when: true
+      no_log: true
+
+    - name: Disable runtime Wi-Fi power saving
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+          - "{{ wifi_interface }}"
+          - set
+          - power_save
+          - "off"
+      changed_when: true
+
+    # Read properties independently. nmcli represents an unset BSSID as an
+    # empty first line in a multi-field query, which stdout_lines discards.
+    - name: Read the resulting Wi-Fi BSSID policy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --get-values
+          - 802-11-wireless.bssid
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: wifi_resulting_bssid
+      changed_when: false
+
+    - name: Read the resulting Wi-Fi band policy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --get-values
+          - 802-11-wireless.band
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: wifi_resulting_band
+      changed_when: false
+
+    - name: Read the resulting cloned Wi-Fi MAC
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          # Terse output otherwise escapes MAC colons as \:, producing a
+          # false mismatch against the inventory value.
+          - --escape
+          - "no"
+          - --get-values
+          - 802-11-wireless.cloned-mac-address
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: wifi_resulting_mac
+      changed_when: false
+
+    - name: Read the resulting Wi-Fi power policy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --get-values
+          - 802-11-wireless.powersave
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: wifi_resulting_powersave
+      changed_when: false
+
+    - name: Read the resulting Wi-Fi link
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+          - "{{ wifi_interface }}"
+          - link
+      register: wifi_resulting_link
+      changed_when: false
+
+    - name: Read routes after Wi-Fi activation
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/ip
+          - route
+          - show
+      register: wifi_resulting_routes
+      changed_when: false
+
+    - name: Verify Wi-Fi profile, link and routing
+      ansible.builtin.assert:
+        that:
+          - wifi_resulting_bssid.stdout == ""
+          - wifi_resulting_band.stdout == wifi_band
+          - (wifi_resulting_mac.stdout | lower) == (wifi_cloned_mac | lower)
+          # nmcli renders enum value 2 as its symbolic name in terse output.
+          - wifi_resulting_powersave.stdout == "disable"
+          - "'Connected to ' in wifi_resulting_link.stdout"
+          - >-
+            wifi_resulting_routes.stdout_lines
+            | select("match", "^default .* dev " ~ wifi_interface ~ "( |$)")
+            | list
+            | length > 0
+          - >-
+            wifi_resulting_routes.stdout_lines
+            | select("match", "^default .* dev " ~ preflight_wired_interface ~ "( |$)")
+            | list
+            | length == 0
+        fail_msg: >-
+          The resulting Wi-Fi profile, association or routing did not match
+          inventory; the timed rollback remains available.
+
+    - name: Stop the Wi-Fi rollback timer
+      ansible.builtin.systemd_service:
+        name: "{{ wifi_rollback_unit }}.timer"
+        state: stopped
+
+    - name: Remove the rollback profile clone
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - connection
+          - delete
+          - "{{ wifi_backup_connection }}"
+      when: wifi_profile_exists
+      changed_when: true
+      no_log: true
+
+    - name: Remove the rollback script
+      ansible.builtin.file:
+        path: "{{ wifi_rollback_script }}"
+        state: absent
+
+  rescue:
+    - name: Stop the pending Wi-Fi rollback timer
+      ansible.builtin.systemd_service:
+        name: "{{ wifi_rollback_unit }}.timer"
+        state: stopped
+      failed_when: false
+
+    - name: Restore the previous Wi-Fi profile immediately
+      ansible.builtin.command:
+        argv:
+          - "{{ wifi_rollback_script }}"
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Remove the used rollback script
+      ansible.builtin.file:
+        path: "{{ wifi_rollback_script }}"
+        state: absent
+
+    - name: Fail after restoring Wi-Fi
+      ansible.builtin.fail:
+        msg: >-
+          Wi-Fi provisioning failed. The previous profile was restored; keep
+          the direct Ethernet session open and review the preceding task.

@@ -56,9 +56,9 @@ if [ -z "$authentication_mode" ]; then
 fi
 
 install -d -m 0750 "$project_dir/artifacts"
-socket_dir=$(mktemp -d "$project_dir/artifacts/.audit-ssh.XXXXXX")
+socket_dir=$(mktemp -d /tmp/go2-audit-ssh.XXXXXX)
 socket_path="$socket_dir/control"
-container_socket="/workspace/artifacts/$(basename "$socket_dir")/control"
+container_socket=/run/host-ssh-control
 
 # Called indirectly by the signal and exit traps below.
 # shellcheck disable=SC2317
@@ -84,7 +84,7 @@ ssh \
     "unitree@$ssh_address"
 
 result=0
-scripts/control ansible-playbook \
+GO2_SSH_CONTROL_SOCKET=$socket_path scripts/control ansible-playbook \
     playbooks/audit.yml \
     --limit "$dog_name" \
     --extra-vars "ansible_host=$ssh_address" \

@@ -39,21 +39,21 @@
 
 - name: Find supported wired interfaces
   ansible.builtin.set_fact:
-    detected_wired_interfaces: >-
+    preflight_detected_wired_interfaces: >-
       {{ wired_interface_candidates | intersect(ansible_facts.interfaces) }}
 
 - name: Require one unambiguous wired interface
   ansible.builtin.assert:
     that:
-      - detected_wired_interfaces | length == 1
+      - preflight_detected_wired_interfaces | length == 1
     fail_msg: >-
       Expected exactly one of {{ wired_interface_candidates | join(", ") }};
-      found {{ detected_wired_interfaces | join(", ") | default("none", true) }}.
+      found {{ preflight_detected_wired_interfaces | join(", ") | default("none", true) }}.
       Record the actual interface before changing network configuration.
 
 - name: Record the selected wired interface
   ansible.builtin.set_fact:
-    go2_wired_interface: "{{ detected_wired_interfaces | first }}"
+    preflight_wired_interface: "{{ preflight_detected_wired_interfaces | first }}"
 
 - name: Find the root filesystem
   ansible.builtin.set_fact:
@@ -83,11 +83,11 @@
 - name: Report a wired default route
   ansible.builtin.debug:
     msg: >-
-      The current default route uses {{ go2_wired_interface }}. Do not add
+      The current default route uses {{ preflight_wired_interface }}. Do not add
       packages or change Wi-Fi until this has been reviewed; the internal
       Ethernet network must not carry the internet default route.
   when: >-
     preflight_routes.stdout_lines
-    | select("match", "^default .* dev " ~ go2_wired_interface ~ "( |$)")
+    | select("match", "^default .* dev " ~ preflight_wired_interface ~ "( |$)")
     | list
     | length > 0

@@ -24,11 +24,11 @@
 
 - name: Record the provisioning account home
   ansible.builtin.set_fact:
-    provisioning_home: "{{ ansible_facts.getent_passwd[provisioning_user][4] }}"
+    access_provisioning_home: "{{ ansible_facts.getent_passwd[provisioning_user][4] }}"
 
 - name: Create the SSH configuration directory
   ansible.builtin.file:
-    path: "{{ provisioning_home }}/.ssh"
+    path: "{{ access_provisioning_home }}/.ssh"
     state: directory
     owner: "{{ provisioning_user }}"
     group: "{{ provisioning_user }}"
@@ -36,7 +36,7 @@
 
 - name: Add team public keys without removing existing access
   ansible.builtin.lineinfile:
-    path: "{{ provisioning_home }}/.ssh/authorized_keys"
+    path: "{{ access_provisioning_home }}/.ssh/authorized_keys"
     line: "{{ item }}"
     create: true
     owner: "{{ provisioning_user }}"

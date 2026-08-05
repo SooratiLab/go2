@@ -37,6 +37,7 @@ roles/
   preflight/               target and inventory safety checks
   identity/                hostname, timezone and NTP
   access/                  additive SSH public-key installation
+  wifi/                    guarded NetworkManager profile configuration
 scripts/
   audit-dog                guarded wrapper for auditing one dog
   provision-dog            check/apply wrapper for one provisioning stage
@@ -121,7 +122,9 @@ The controller forwards `SSH_AUTH_SOCK` and mounts only the laptop's
 Run comparable Wi-Fi tests only when the Jetson has no package download,
 Docker build or other background transfer. The benchmark records the active
 route and access point, driver power parameters, ping results, download rate
-and TCP retransmission counters in the ignored `artifacts/wifi/` directory:
+and TCP retransmission counters in the ignored `artifacts/wifi/` directory. It
+also records the saved profile policy, nearby BSSIDs, regulatory domain,
+resolver, USB topology and USB runtime-power state:
 
 ```bash
 scripts/wifi-benchmark dog2 192.168.123.18
@@ -138,6 +141,30 @@ Keep a verified direct Ethernet SSH connection open before testing another
 SSID, BSSID, driver option or kernel module. The benchmark is read-only, but
 changing the network under test is a separate mutating operation and needs a
 recovery path.
+
+Dog 2's installed `8821au` driver is unreliable on the local 5 GHz DFS radio
+despite strong signal. The same profile has been validated at more than
+5 MB/s over a sustained 50 MB transfer when constrained to 2.4 GHz. Keep BSSID
+selection automatic so the machine can still roam between access points:
+
+```bash
+sudo nmcli connection modify SOTON-IoT \
+  802-11-wireless.bssid "" \
+  802-11-wireless.band bg
+sudo nmcli connection up SOTON-IoT ifname wlan0
+```
+
+Verify both the saved profile and active frequency:
+
+```bash
+nmcli -f 802-11-wireless.bssid,802-11-wireless.band \
+  connection show SOTON-IoT
+iw dev wlan0 link
+```
+
+Remove the workaround with `sudo nmcli connection modify SOTON-IoT
+802-11-wireless.band ""`. Do not stage a replacement kernel module unless the
+2.4 GHz path also fails or a future requirement specifically needs 5 GHz.
 
 ## Temporary maintenance internet gateway
 
@@ -164,13 +191,16 @@ The helper permits and masquerades only source `192.168.123.18/32` between the
 named interfaces. It saves the previous IPv4 forwarding state under `/run`
 and creates dedicated firewall chains so cleanup does not rewrite unrelated
 Docker or host firewall rules. If startup fails partway through, it removes
-its partial changes before returning.
+its partial changes before returning. It also reads the active IPv4 DNS
+servers from the laptop's internet interface. Public resolvers may be blocked
+on managed networks, so the Jetson must use the same resolvers as the laptop.
 
-Run the commands printed by `start` on the Jetson. They schedule a 20-minute
-rollback before adding a temporary metric-25 default route through
-`192.168.123.10`. The existing Wi-Fi default and the more-specific Go2 and
-LiDAR Ethernet routes remain present. Verify `ip route get 1.1.1.1`, DNS and a
-bounded download before starting a package operation.
+Run the commands printed by `start` on the Jetson. They schedule 20-minute
+route and DNS rollbacks before adding a temporary metric-25 default route
+through `192.168.123.10` and a route-scoped DNS override. The existing Wi-Fi
+default and the more-specific Go2 and LiDAR Ethernet routes remain present.
+Verify `ip route get 1.1.1.1`, DNS and a bounded download before starting a
+package operation.
 
 At the end of maintenance, remove the temporary route on the Jetson first,
 then restore the laptop:
@@ -183,6 +213,44 @@ sudo scripts/maintenance-gateway stop
 chains. A laptop reboot also clears the runtime firewall and forwarding state,
 but it is not a substitute for removing the Jetson's temporary route; the
 timed rollback exists for that failure case.
+
+### No-root proxy fallback
+
+Proxy-aware tools can use the laptop connection without laptop sudo or any
+route, resolver or firewall changes. Open a loopback-only reverse SOCKS tunnel
+from the laptop and leave the command running:
+
+```bash
+ssh -N -R 127.0.0.1:1080 \
+  -o ExitOnForwardFailure=yes \
+  -o HostKeyAlias=dog2-direct \
+  unitree@192.168.123.18
+```
+
+Verify the path on the Jetson before using it for packages:
+
+```bash
+ss -ltn | grep 127.0.0.1:1080
+curl --proxy socks5h://127.0.0.1:1080 \
+  -o /dev/null -w 'speed=%{speed_download}B/s\n' \
+  'https://speed.cloudflare.com/__down?bytes=10000000'
+```
+
+Pass the proxy only to the current apt invocation. Using `socks5h` also sends
+DNS lookups through the laptop, avoiding managed-network DNS restrictions:
+
+```bash
+sudo apt-get \
+  -o Acquire::http::Proxy=socks5h://127.0.0.1:1080 \
+  -o Acquire::https::Proxy=socks5h://127.0.0.1:1080 \
+  -o Acquire::Retries=3 update
+```
+
+Stop the laptop SSH command with Ctrl-C when the operation finishes. The proxy
+is not saved on the Jetson. This method works well for apt, curl and other
+proxy-aware clients; use the NAT gateway for Docker daemon pulls or workflows
+that need transparent routing. Dog 2 sustained 11.2-11.6 MB/s through this
+tunnel in three 10 MB tests, while an apt batch fetched 13.4 MB in six seconds.
 
 ## Offline Wi-Fi driver candidate
 
@@ -244,8 +312,43 @@ The initial stages intentionally have a narrow scope:
 - `identity` sets the inventory hostname, `Europe/London` timezone and NTP.
 - `access` adds public keys without removing existing keys or disabling
   password authentication.
+- `wifi` verifies the USB adapter, loaded driver and interface before creating
+  or updating the managed NetworkManager profile. It requires direct Ethernet,
+  clones an existing profile, and schedules a ten-minute rollback before
+  changing wireless identity or radio policy.
 
-Network, Wi-Fi, Tailscale, Docker and application roles will remain separate
+Applying a privileged provisioning stage prompts for the target account's
+sudo password. The Wi-Fi check path is read-only and does not use sudo. Run it
+over direct Ethernet first:
+
+```bash
+scripts/provision-dog dog2 192.168.123.18 wifi
+```
+
+If the profile already exists, apply the reviewed policy without loading Wi-Fi
+credentials:
+
+```bash
+scripts/provision-dog dog2 192.168.123.18 wifi --apply
+```
+
+On a freshly flashed Jetson, create and encrypt `inventory/secrets.yml`, then
+allow the stage to read it only for the profile-creation run:
+
+```bash
+scripts/provision-dog dog2 192.168.123.18 wifi \
+    --apply --ask-vault-pass
+```
+
+Add `--ask-pass` to any of these commands when the Jetson still uses
+password-only SSH. The wrapper opens a host-side SSH control socket so the
+rootless controller never handles or stores the SSH password.
+
+The Wi-Fi stage does not install a kernel module or reboot the Jetson. If the
+USB adapter is present but `wlan0` is absent, stop and use the pinned offline
+driver candidate after verifying matching kernel headers.
+
+Wired networking, Tailscale, Docker and application roles remain separate
 stages with their own recovery and validation requirements.
 
 ## Encrypted secrets

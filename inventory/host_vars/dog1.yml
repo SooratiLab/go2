@@ -3,6 +3,7 @@ dog_number: 1
 desired_hostname: go2-dog1
 
 wifi_cloned_mac: "58:04:4f:d7:8c:f9"
+wifi_band: ""
 field_wifi_address: 192.168.50.10
 
 # This belongs to the attached MID-360. Change it if the sensors are swapped.

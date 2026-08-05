@@ -57,6 +57,28 @@ validate_ipv4()
     done
 }
 
+detect_dns_servers()
+{
+    local dns_output
+    local server
+
+    gateway_dns=()
+    if [[ -n ${GO2_GATEWAY_DNS:-} ]]; then
+        # An explicit value is useful on hosts without systemd-resolved. Sudo
+        # must be invoked as `sudo GO2_GATEWAY_DNS="..." scripts/...` so the
+        # normally scrubbed environment value is intentionally preserved.
+        read -r -a gateway_dns <<<"$GO2_GATEWAY_DNS"
+    elif command -v resolvectl >/dev/null 2>&1; then
+        dns_output=$(resolvectl dns "$internet_interface" 2>/dev/null || true)
+        read -r -a gateway_dns <<<"${dns_output#*:}"
+    fi
+
+    ((${#gateway_dns[@]} > 0)) || return 1
+    for server in "${gateway_dns[@]}"; do
+        validate_ipv4 "$server"
+    done
+}
+
 parse_network_arguments()
 {
     if [[ $# -lt 2 || $# -gt 5 ]]; then
@@ -82,6 +104,21 @@ parse_network_arguments()
 
 print_dog_commands()
 {
+    local dns_servers
+
+    if ! detect_dns_servers; then
+        cat <<EOF
+
+No IPv4 DNS servers could be read from $internet_interface. Supply them when
+starting the gateway, for example:
+
+  sudo GO2_GATEWAY_DNS="192.0.2.53 192.0.2.54" \\
+    scripts/maintenance-gateway start $internet_interface $dog_interface
+EOF
+        return
+    fi
+    dns_servers=${gateway_dns[*]}
+
     cat <<EOF
 
 Run on the dog after verifying direct Ethernet SSH:
@@ -89,13 +126,20 @@ Run on the dog after verifying direct Ethernet SSH:
   rollback_unit="go2-maintenance-route-rollback-\$(date +%s)"
   sudo systemd-run --unit="\$rollback_unit" --on-active=20m \\
     /usr/sbin/ip route delete default via $laptop_ip dev $dog_device metric 25
+  dns_rollback_unit="go2-maintenance-dns-rollback-\$(date +%s)"
+  sudo systemd-run --unit="\$dns_rollback_unit" --on-active=20m \\
+    /usr/bin/resolvectl revert $dog_device
   sudo /usr/sbin/ip route add default via $laptop_ip dev $dog_device metric 25
+  sudo /usr/bin/resolvectl dns $dog_device $dns_servers
+  sudo /usr/bin/resolvectl domain $dog_device '~.'
   ip route get 1.1.1.1
+  resolvectl query speed.cloudflare.com
   curl -4 --max-time 20 -o /dev/null -w 'speed=%{speed_download}B/s\n' \\
     'https://speed.cloudflare.com/__down?bytes=5000000'
 
 Remove the dog route before stopping the laptop gateway:
 
+  sudo /usr/bin/resolvectl revert $dog_device
   sudo /usr/sbin/ip route delete default via $laptop_ip dev $dog_device metric 25
 
 The systemd timer removes that exact route after 20 minutes if the session is
@@ -183,6 +227,8 @@ start_gateway()
     route_device=$(ip -4 route get 1.1.1.1 | awk '{for (field = 1; field <= NF; field++) if ($field == "dev") {print $(field + 1); exit}}')
     [[ $route_device == "$internet_interface" ]] ||
         fail "The current internet route uses '$route_device', not '$internet_interface'."
+    detect_dns_servers ||
+        fail "No IPv4 DNS servers found for '$internet_interface'; set GO2_GATEWAY_DNS explicitly."
     ! iptables_chain_exists filter "$forward_chain" ||
         fail "Firewall chain $forward_chain already exists."
     ! iptables_chain_exists nat "$nat_chain" ||

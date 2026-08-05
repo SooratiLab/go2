@@ -100,8 +100,36 @@ ip route get 1.1.1.1 || true
 echo "active_connection:"
 nmcli -f GENERAL.CONNECTION,GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY \
     device show "$wifi_interface" 2>/dev/null || true
+echo "profile_policy:"
+active_connection=$(nmcli -g GENERAL.CONNECTION device show "$wifi_interface" 2>/dev/null || true)
+if [[ -n $active_connection && $active_connection != -- ]]; then
+    nmcli -f \
+        connection.autoconnect,802-11-wireless.ssid,802-11-wireless.bssid,802-11-wireless.band,802-11-wireless.cloned-mac-address,802-11-wireless.powersave \
+        connection show "$active_connection" 2>/dev/null || true
+fi
 echo "link:"
 iw dev "$wifi_interface" link
+iw dev "$wifi_interface" get power_save 2>/dev/null || true
+echo "nearby_bssids:"
+nmcli -f IN-USE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,BARS,SECURITY \
+    device wifi list ifname "$wifi_interface" 2>/dev/null || true
+echo "regulatory_domain:"
+iw reg get 2>/dev/null || true
+echo "resolver:"
+resolvectl status "$wifi_interface" 2>/dev/null ||
+    systemd-resolve --status "$wifi_interface" 2>/dev/null || true
+echo "usb:"
+lsusb 2>/dev/null || true
+lsusb --tree 2>/dev/null || true
+usb_device_path=$(readlink -f "/sys/class/net/$wifi_interface/device" 2>/dev/null || true)
+if [[ -n $usb_device_path ]]; then
+    for power_file in control runtime_status autosuspend; do
+        if [[ -r $usb_device_path/power/$power_file ]]; then
+            printf 'usb_%s=' "$power_file"
+            cat "$usb_device_path/power/$power_file"
+        fi
+    done
+fi
 echo "module:"
 module_path=$(readlink -f "/sys/class/net/$wifi_interface/device/driver/module" 2>/dev/null || true)
 if [[ -n $module_path ]]; then
@@ -133,6 +161,8 @@ for ((run = 1; run <= runs; run++)); do
     record_tcp_counters
     echo "ping:"
     ping -I "$wifi_interface" -c 20 -i 0.2 -W 2 1.1.1.1 || true
+    echo "large_packet_ping:"
+    ping -I "$wifi_interface" -c 10 -i 0.2 -W 2 -s 1400 1.1.1.1 || true
     echo "download:"
     curl_exit=0
     curl -4 -L --max-time 40 --output /dev/null --silent --show-error \

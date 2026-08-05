@@ -45,4 +45,14 @@ if [[ -f $HOME/.ssh/known_hosts ]]; then
     )
 fi
 
+if [[ -n ${GO2_SSH_CONTROL_SOCKET:-} ]]; then
+    if [[ ! -S $GO2_SSH_CONTROL_SOCKET ]]; then
+        echo "GO2_SSH_CONTROL_SOCKET is not a Unix socket." >&2
+        exit 1
+    fi
+    docker_args+=(
+        --volume "$GO2_SSH_CONTROL_SOCKET:/run/host-ssh-control"
+    )
+fi
+
 exec docker "${docker_args[@]}" "$image_name" "$@"

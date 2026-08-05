@@ -24,6 +24,9 @@ Audit schema: `{{ audit_schema_version }}`
 - Livox host address: `{{ livox_host_address }}`
 - Attached Livox device address: `{{ livox_device_address }}`
 - Field Wi-Fi address: `{{ field_wifi_address }}`
+- Wi-Fi adapter USB ID: `{{ wifi_adapter_usb_id }}`
+- Wi-Fi interface/module: `{{ wifi_interface }}` / `{{ wifi_driver_module }}`
+- Wi-Fi connection/band: `{{ wifi_connection_name }}` / `{{ wifi_band | default("automatic", true) }}`
 - Wi-Fi cloned MAC: `{{ wifi_cloned_mac }}`
 
 ## System
@@ -115,6 +118,27 @@ No readable netplan files were found.
 {{ command_output(audit_wireless, "command unavailable") }}
 ```
 
+### Active Wi-Fi link
+
+```text
+{{ command_output(audit_wifi_link, "not associated or interface unavailable") }}
+```
+
+### Managed Wi-Fi profile
+
+This output contains profile metadata only. Passwords and authentication
+secrets are not requested from NetworkManager.
+
+```text
+{{ command_output(audit_wifi_profile, "profile unavailable") }}
+```
+
+### Wireless regulatory domain
+
+```text
+{{ command_output(audit_wifi_regulatory, "regulatory information unavailable") }}
+```
+
 ### Tailscale
 
 ```text
@@ -141,6 +165,19 @@ No readable netplan files were found.
 
 ```text
 {{ command_output(audit_wifi_module, "8821au is unavailable") }}
+```
+
+- Configured module path: `{{ audit_wifi_module_path.stdout | default("unavailable", true) | trim }}`
+- Module SHA-256: `{{ audit_wifi_module_stat.stat.checksum | default("unavailable") }}`
+- Loaded driver: `{{ audit_wifi_loaded_driver.stdout | default("unavailable", true) | trim }}`
+- Matching kernel build tree: `{{ audit_kernel_build_tree.stat.exists | default(false) }}`
+
+### Vendor Wi-Fi power parameters
+
+```text
+{% for result in audit_wifi_module_parameters.results | default([]) %}
+{{ result.item }}={{ result.stdout | default("unavailable", true) | trim }}
+{% endfor %}
 ```
 
 ### DKMS

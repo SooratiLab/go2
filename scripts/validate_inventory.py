@@ -25,12 +25,20 @@ COMMON_KEYS = {
     "field_wifi_network",
     "go2_internal_address",
     "livox_host_address",
+    "wifi_adapter_usb_id",
+    "wifi_connection_name",
+    "wifi_credential_key",
+    "wifi_driver_module",
+    "wifi_interface",
+    "wifi_nm_powersave",
+    "wifi_ssid",
 }
 HOST_KEYS = {
     "desired_hostname",
     "dog_number",
     "field_wifi_address",
     "livox_device_address",
+    "wifi_band",
     "wifi_cloned_mac",
 }
 
@@ -104,11 +112,18 @@ def validate_host(
             f"{source.name}: Livox address {livox_address} is outside {livox_network}"
         )
 
+    wifi_band = values["wifi_band"]
+    if wifi_band not in ("", "a", "bg"):
+        raise InventoryError(
+            f"{source.name}: wifi_band must be empty, 'a', or 'bg'"
+        )
+
     return {
         "desired_hostname": desired_hostname,
         "dog_number": dog_number,
         "field_wifi_address": field_address,
         "livox_device_address": livox_address,
+        "wifi_band": wifi_band,
         "wifi_cloned_mac": parse_unicast_mac(values["wifi_cloned_mac"], source),
     }
 
@@ -138,6 +153,10 @@ def main() -> int:
     require_keys(common, COMMON_KEYS, common_path)
     if not isinstance(common["audit_schema_version"], int):
         raise InventoryError("audit_schema_version must be an integer")
+    if common["wifi_nm_powersave"] != 2:
+        raise InventoryError("wifi_nm_powersave must be 2 (disabled)")
+    if not str(common["wifi_credential_key"]):
+        raise InventoryError("wifi_credential_key must not be empty")
 
     internal_network = ipaddress.IPv4Interface(common["go2_internal_address"]).network
     livox_network = ipaddress.IPv4Interface(common["livox_host_address"]).network

@@ -35,6 +35,7 @@ class InventoryValidationTests(unittest.TestCase):
                 "dog_number": 1,
                 "field_wifi_address": ipaddress.IPv4Address("192.168.50.10"),
                 "livox_device_address": ipaddress.IPv4Address("192.168.1.137"),
+                "wifi_band": "",
                 "wifi_cloned_mac": shared_mac,
             },
             "dog2": {
@@ -42,6 +43,7 @@ class InventoryValidationTests(unittest.TestCase):
                 "dog_number": 2,
                 "field_wifi_address": ipaddress.IPv4Address("192.168.50.11"),
                 "livox_device_address": ipaddress.IPv4Address("192.168.1.120"),
+                "wifi_band": "bg",
                 "wifi_cloned_mac": shared_mac,
             },
         }
@@ -57,11 +59,33 @@ class InventoryValidationTests(unittest.TestCase):
             "dog_number": 1,
             "field_wifi_address": "192.168.50.10",
             "livox_device_address": "192.168.2.137",
+            "wifi_band": "",
             "wifi_cloned_mac": "58:04:4f:d7:8c:f9",
         }
         with self.assertRaisesRegex(
             validate_inventory.InventoryError,
             "outside 192.168.1.0/24",
+        ):
+            validate_inventory.validate_host(
+                "dog1",
+                values,
+                ipaddress.IPv4Network("192.168.50.0/24"),
+                ipaddress.IPv4Network("192.168.1.0/24"),
+            )
+
+    def test_rejects_unknown_wifi_band(self) -> None:
+        values = {
+            "desired_hostname": "go2-dog1",
+            "dog_number": 1,
+            "field_wifi_address": "192.168.50.10",
+            "livox_device_address": "192.168.1.137",
+            "wifi_band": "6ghz",
+            "wifi_cloned_mac": "58:04:4f:d7:8c:f9",
+        }
+
+        with self.assertRaisesRegex(
+            validate_inventory.InventoryError,
+            "wifi_band must be empty, 'a', or 'bg'",
         ):
             validate_inventory.validate_host(
                 "dog1",

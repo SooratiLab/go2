@@ -1,7 +1,7 @@
 ---
 ansible_user: unitree
 ansible_python_interpreter: /usr/bin/python3
-audit_schema_version: 3
+audit_schema_version: 4
 
 # These addresses are common because the Ethernet network is isolated inside
 # each dog. They must not provide a default route or DNS service.
@@ -21,3 +21,14 @@ minimum_root_free_bytes: 5368709120
 provisioning_timezone: Europe/London
 provisioning_user: unitree
 provisioning_ssh_public_keys: []
+
+# The current fleet uses the TP-Link Archer T2U Nano. The profile role checks
+# the physical USB identity separately from the interface and kernel module so
+# a post-flash failure reports the missing layer precisely.
+wifi_adapter_usb_id: "2357:011e"
+wifi_driver_module: 8821au
+wifi_interface: wlan0
+wifi_connection_name: SOTON-IoT
+wifi_ssid: SOTON-IoT
+wifi_credential_key: soton_iot
+wifi_nm_powersave: 2

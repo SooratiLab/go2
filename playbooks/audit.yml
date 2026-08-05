@@ -145,6 +145,47 @@
       failed_when: false
       check_mode: false
 
+    - name: Read the active Wi-Fi link
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+          - "{{ wifi_interface }}"
+          - link
+      register: audit_wifi_link
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the wireless regulatory domain
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - reg
+          - get
+      register: audit_wifi_regulatory
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the managed Wi-Fi profile without secrets
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --fields
+          - >-
+            connection.id,connection.autoconnect,802-11-wireless.ssid,
+            802-11-wireless.bssid,802-11-wireless.band,
+            802-11-wireless.cloned-mac-address,802-11-wireless.powersave,
+            ipv4.method,ipv4.never-default,ipv6.method
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: audit_wifi_profile
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Read USB devices
       ansible.builtin.command:
         argv:
@@ -173,6 +214,57 @@
       changed_when: false
       failed_when: false
       check_mode: false
+
+    - name: Read the configured Wi-Fi module path
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/modinfo
+          - --filename
+          - "{{ wifi_driver_module }}"
+      register: audit_wifi_module_path
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Hash the configured Wi-Fi module
+      ansible.builtin.stat:
+        path: "{{ audit_wifi_module_path.stdout | trim }}"
+        checksum_algorithm: sha256
+      register: audit_wifi_module_stat
+      failed_when: false
+      when: audit_wifi_module_path.rc == 0
+
+    - name: Read the loaded Wi-Fi driver
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/readlink
+          - --canonicalize
+          - "/sys/class/net/{{ wifi_interface }}/device/driver/module"
+      register: audit_wifi_loaded_driver
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read vendor Wi-Fi power parameters
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - "/sys/module/{{ wifi_driver_module }}/parameters/{{ item }}"
+      loop:
+        - rtw_power_mgnt
+        - rtw_ips_mode
+        - rtw_smart_ps
+        - rtw_enusbss
+      register: audit_wifi_module_parameters
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Check the running kernel build tree
+      ansible.builtin.stat:
+        path: "/lib/modules/{{ ansible_facts.kernel }}/build/Makefile"
+      register: audit_kernel_build_tree
+      failed_when: false
 
     - name: Read DKMS state
       ansible.builtin.command:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -19,6 +20,7 @@ class MaintenanceGatewayTests(unittest.TestCase):
             check=False,
             capture_output=True,
             text=True,
+            env={**os.environ, "GO2_GATEWAY_DNS": "152.78.255.75 152.78.255.76"},
         )
 
     def test_plan_is_scoped_to_one_dog_address(self) -> None:
@@ -36,6 +38,8 @@ class MaintenanceGatewayTests(unittest.TestCase):
         self.assertIn("metric 25", result.stdout)
         self.assertIn("--on-active=20m", result.stdout)
         self.assertIn("rollback_unit=", result.stdout)
+        self.assertIn("resolvectl dns eth0 152.78.255.75 152.78.255.76", result.stdout)
+        self.assertIn("resolvectl revert eth0", result.stdout)
         self.assertIn("route delete default", result.stdout)
 
     def test_plan_rejects_same_laptop_interfaces(self) -> None:
