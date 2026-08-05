@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+readonly source_url=https://github.com/morrownr/8821au-20210708.git
+readonly source_commit=3a7cdb591b64d99d2670e455bde67c8ab338525b
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+output_dir="$project_dir/artifacts/offline"
+output_file="$output_dir/8821au-3a7cdb5.bundle"
+
+install -d -m 0750 "$output_dir"
+
+if [[ -f $output_file ]]; then
+    bundle_head=$(git bundle list-heads "$output_file" HEAD | awk '{print $1}')
+    if [[ $bundle_head != "$source_commit" ]]; then
+        echo "Existing bundle has unexpected HEAD $bundle_head; move it aside before retrying." >&2
+        exit 1
+    fi
+    echo "Pinned driver bundle already exists: $output_file"
+    sha256sum "$output_file"
+    exit 0
+fi
+
+temporary_dir=$(mktemp -d /tmp/go2-wifi-driver.XXXXXX)
+
+# Called indirectly by the exit trap. The path always comes from mktemp above.
+# shellcheck disable=SC2317
+cleanup()
+{
+    rm -rf -- "$temporary_dir"
+}
+trap cleanup EXIT HUP INT TERM
+
+git clone --no-checkout "$source_url" "$temporary_dir/source"
+git -C "$temporary_dir/source" checkout "$source_commit"
+[[ $(git -C "$temporary_dir/source" rev-parse HEAD) == "$source_commit" ]]
+git -C "$temporary_dir/source" bundle create "$output_file" HEAD
+git -C "$temporary_dir/source" bundle verify "$output_file"
+
+echo "Prepared pinned driver bundle: $output_file"
+sha256sum "$output_file"

@@ -116,6 +116,100 @@ ssh -o HostKeyAlias=go2-dog1-direct unitree@192.168.123.18
 The controller forwards `SSH_AUTH_SOCK` and mounts only the laptop's
 `known_hosts` file read-only. Private keys are not copied into the image.
 
+## Wi-Fi throughput checks
+
+Run comparable Wi-Fi tests only when the Jetson has no package download,
+Docker build or other background transfer. The benchmark records the active
+route and access point, driver power parameters, ping results, download rate
+and TCP retransmission counters in the ignored `artifacts/wifi/` directory:
+
+```bash
+scripts/wifi-benchmark dog2 192.168.123.18
+```
+
+The defaults are `wlan0` and three trials. An interface and trial count can be
+provided explicitly:
+
+```bash
+scripts/wifi-benchmark dog2 192.168.123.18 wlan0 3
+```
+
+Keep a verified direct Ethernet SSH connection open before testing another
+SSID, BSSID, driver option or kernel module. The benchmark is read-only, but
+changing the network under test is a separate mutating operation and needs a
+recovery path.
+
+## Temporary maintenance internet gateway
+
+The laptop can temporarily route one Jetson's downloads through its own Wi-Fi
+connection over direct Ethernet. This is intended for provisioning and image
+builds when the Jetson's USB Wi-Fi is unreliable. Check the site's network
+policy before sharing an authenticated campus connection.
+
+Preview the exact scope and Dog-side commands first. These interface names are
+the ones observed on the current laptop and must be checked again before use:
+
+```bash
+scripts/maintenance-gateway plan wlp59s0 enx0c379682287f
+```
+
+Start laptop forwarding only after confirming that the dog-facing interface
+has `192.168.123.10/24` and direct SSH to `192.168.123.18` works:
+
+```bash
+sudo scripts/maintenance-gateway start wlp59s0 enx0c379682287f
+```
+
+The helper permits and masquerades only source `192.168.123.18/32` between the
+named interfaces. It saves the previous IPv4 forwarding state under `/run`
+and creates dedicated firewall chains so cleanup does not rewrite unrelated
+Docker or host firewall rules. If startup fails partway through, it removes
+its partial changes before returning.
+
+Run the commands printed by `start` on the Jetson. They schedule a 20-minute
+rollback before adding a temporary metric-25 default route through
+`192.168.123.10`. The existing Wi-Fi default and the more-specific Go2 and
+LiDAR Ethernet routes remain present. Verify `ip route get 1.1.1.1`, DNS and a
+bounded download before starting a package operation.
+
+At the end of maintenance, remove the temporary route on the Jetson first,
+then restore the laptop:
+
+```bash
+sudo scripts/maintenance-gateway stop
+```
+
+`sudo scripts/maintenance-gateway status` displays the saved state and active
+chains. A laptop reboot also clears the runtime firewall and forwarding state,
+but it is not a substitute for removing the Jetson's temporary route; the
+timed rollback exists for that failure case.
+
+## Offline Wi-Fi driver candidate
+
+Prepare the pinned `8821au` candidate while the laptop has a reliable internet
+connection:
+
+```bash
+scripts/prepare-wifi-driver
+```
+
+The helper checks out commit
+`3a7cdb591b64d99d2670e455bde67c8ab338525b` from the adapter's upstream
+driver repository and creates
+`artifacts/offline/8821au-3a7cdb5.bundle`. The ignored bundle contains complete
+Git history through that commit and can be transferred over direct Ethernet:
+
+```bash
+scp artifacts/offline/8821au-3a7cdb5.bundle \
+  unitree@192.168.123.18:~/
+```
+
+Do not install the candidate merely because the bundle is available. First
+test alternate BSSIDs and an independent hotspot, then test the existing
+module with its internal power management disabled. A driver test must retain
+the original module and use the staged `updates/` path so rollback does not
+depend on another download.
+
 Run all offline checks with:
 
 ```bash

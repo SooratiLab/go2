@@ -16,7 +16,10 @@ scripts/control shellcheck \
     scripts/control \
     scripts/create-vault \
     scripts/edit-vault \
-    scripts/provision-dog
+    scripts/maintenance-gateway \
+    scripts/prepare-wifi-driver \
+    scripts/provision-dog \
+    scripts/wifi-benchmark
 scripts/control python3 scripts/validate_inventory.py
 scripts/control python3 scripts/validate_controller_lock.py
 scripts/control python3 -m unittest discover --start-directory tests

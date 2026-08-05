@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage()
+{
+    cat >&2 <<'EOF'
+Usage: wifi-benchmark <dog1|dog2> <ssh-address> [wifi-interface] [runs]
+
+Runs a read-only, uncontended Wi-Fi benchmark over SSH and stores the complete
+result under artifacts/. The defaults are wlan0 and three runs.
+EOF
+}
+
+if [[ $# -lt 2 || $# -gt 4 ]]; then
+    usage
+    exit 2
+fi
+
+dog_name=$1
+ssh_address=$2
+wifi_interface=${3:-wlan0}
+runs=${4:-3}
+
+case "$dog_name" in
+    dog1|dog2)
+        ;;
+    *)
+        echo "Unknown dog '$dog_name'; add it to inventory first." >&2
+        exit 2
+        ;;
+esac
+
+case "$ssh_address" in
+    ""|-*)
+        echo "The SSH address must be an IP address or hostname." >&2
+        exit 2
+        ;;
+esac
+
+if [[ ! $wifi_interface =~ ^[[:alnum:]_.:-]+$ ]]; then
+    echo "Invalid Wi-Fi interface '$wifi_interface'." >&2
+    exit 2
+fi
+
+if [[ ! $runs =~ ^[1-9][0-9]*$ ]] || ((runs > 10)); then
+    echo "Runs must be an integer from 1 to 10." >&2
+    exit 2
+fi
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+output_dir="$project_dir/artifacts/wifi"
+output_file="$output_dir/${dog_name}-${timestamp}.txt"
+
+install -d -m 0750 "$output_dir"
+
+echo "Writing benchmark to $output_file" >&2
+
+set +e
+ssh \
+    -o "HostKeyAlias=${dog_name}-direct" \
+    "unitree@$ssh_address" \
+    /bin/bash -s -- "$wifi_interface" "$runs" <<'REMOTE_BENCHMARK' \
+    | tee "$output_file"
+set -u
+
+wifi_interface=$1
+runs=$2
+test_url='https://speed.cloudflare.com/__down?bytes=10000000'
+
+for command_name in curl ip iw ping; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+        echo "Missing required command: $command_name" >&2
+        exit 1
+    fi
+done
+
+if ! ip link show dev "$wifi_interface" >/dev/null 2>&1; then
+    echo "Wi-Fi interface '$wifi_interface' does not exist." >&2
+    exit 1
+fi
+
+# A competing download invalidates latency and throughput comparisons. Keep
+# this deliberately conservative and let the operator inspect what was found.
+busy_processes=$(pgrep -af '(apt-get|apt |curl |wget |docker build|pip(3)? install)' || true)
+if [[ -n $busy_processes ]]; then
+    echo "Refusing to benchmark while a likely transfer is active:" >&2
+    printf '%s\n' "$busy_processes" >&2
+    exit 3
+fi
+
+echo "benchmark_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "host=$(hostname)"
+echo "kernel=$(uname -r)"
+echo "interface=$wifi_interface"
+echo "route_to_test_host:"
+ip route get 1.1.1.1 || true
+echo "active_connection:"
+nmcli -f GENERAL.CONNECTION,GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY \
+    device show "$wifi_interface" 2>/dev/null || true
+echo "link:"
+iw dev "$wifi_interface" link
+echo "module:"
+module_path=$(readlink -f "/sys/class/net/$wifi_interface/device/driver/module" 2>/dev/null || true)
+if [[ -n $module_path ]]; then
+    module_name=${module_path##*/}
+    echo "name=$module_name"
+    modinfo "$module_name" 2>/dev/null | grep -E '^(filename|version|srcversion|vermagic):' || true
+    for parameter in rtw_power_mgnt rtw_ips_mode rtw_smart_ps rtw_enusbss; do
+        parameter_path="/sys/module/$module_name/parameters/$parameter"
+        if [[ -r $parameter_path ]]; then
+            printf '%s=' "$parameter"
+            cat "$parameter_path"
+        fi
+    done
+fi
+
+record_tcp_counters()
+{
+    if command -v nstat >/dev/null 2>&1; then
+        nstat -az 2>/dev/null |
+            grep -E '^(IpInDiscards|IpOutDiscards|TcpRetransSegs|TcpExtTCPLostRetransmit|TcpExtTCPTimeouts|TcpExtTCPAbortOnTimeout)' || true
+    else
+        echo "nstat unavailable"
+    fi
+}
+
+for ((run = 1; run <= runs; run++)); do
+    echo "run=$run"
+    echo "tcp_before:"
+    record_tcp_counters
+    echo "ping:"
+    ping -I "$wifi_interface" -c 20 -i 0.2 -W 2 1.1.1.1 || true
+    echo "download:"
+    curl_exit=0
+    curl -4 -L --max-time 40 --output /dev/null --silent --show-error \
+        --write-out 'bytes=%{size_download} speed=%{speed_download}B/s time=%{time_total}s http=%{http_code}\n' \
+        "$test_url" || curl_exit=$?
+    echo "curl_exit=$curl_exit"
+    echo "tcp_after:"
+    record_tcp_counters
+    echo "link_after:"
+    iw dev "$wifi_interface" link
+done
+REMOTE_BENCHMARK
+ssh_status=${PIPESTATUS[0]}
+set -e
+
+if ((ssh_status != 0)); then
+    echo "Benchmark failed with SSH/remote status $ssh_status; partial output remains in $output_file." >&2
+    exit "$ssh_status"
+fi
+
+echo "Benchmark complete: $output_file" >&2
