@@ -50,6 +50,73 @@
       register: audit_jetson_serial
       failed_when: false
 
+    - name: Read the device-tree compatibility identifiers
+      ansible.builtin.slurp:
+        path: /proc/device-tree/compatible
+      register: audit_device_tree_compatible
+      failed_when: false
+
+    - name: Read the device-tree source name
+      ansible.builtin.slurp:
+        path: /proc/device-tree/nvidia,dtsfilename
+      register: audit_device_tree_source
+      failed_when: false
+
+    - name: Read NVIDIA boot-control configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - /etc/nv_boot_control.conf
+      register: audit_boot_control_config
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NVIDIA boot slot state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/nvbootctrl
+          - dump-slots-info
+      register: audit_boot_slots
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read UEFI boot entries
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/efibootmgr
+          - --verbose
+      register: audit_uefi_boot_entries
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read real filesystem mounts and identifiers
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/findmnt
+          - --real
+          - --output
+          - TARGET,SOURCE,FSTYPE,UUID,PARTUUID,OPTIONS
+      register: audit_real_mounts
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read installed NVIDIA Jetson packages
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/dpkg-query
+          - --show
+          - --showformat=${binary:Package}\t${Version}\n
+          - nvidia-l4t-*
+          - nvidia-jetpack
+      register: audit_jetson_packages
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
     - name: Read block devices
       ansible.builtin.command:
         argv:

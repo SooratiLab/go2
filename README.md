@@ -1,13 +1,27 @@
 # Go2 Jetson provisioning
 
-Reproducible post-flash setup for the Jetson installed in each Unitree Go2.
-The project keeps common configuration in Ansible, while values tied to a
-particular dog or sensor live in inventory.
+Reproducible inspection, configuration and recovery planning for the Jetson
+installed in each Unitree Go2. The project keeps common configuration in
+Ansible, while values tied to a particular dog or sensor live in inventory.
 
-Flashing JetPack is deliberately out of scope. A flash rewrites the Jetson's
-firmware and storage and must follow the separate, hardware-specific recovery
-runbook. This repository starts from a bootable Jetson with the `unitree`
-account reachable over SSH.
+Ansible provisioning starts from a bootable Jetson with the `unitree` account
+reachable over SSH. Recovery-mode backup and JetPack flashing are documented
+as part of the same maintenance lifecycle, but use a separate destructive
+boundary so an ordinary provisioning command cannot rewrite QSPI firmware or
+storage.
+
+Choose the required workflow before connecting a dog:
+
+| Goal | Start here |
+|---|---|
+| Inspect one dog without changing it | `scripts/audit-dog` below |
+| Preview or apply one managed setting | "First provisioning stages" below |
+| Understand configuration reset and recovery levels | [Maintenance lifecycle](docs/maintenance-lifecycle.md) |
+| Back up, reimage or upgrade JetPack | [JetPack upgrade and recovery](docs/jetpack-upgrade.md) |
+
+The JetPack document proposes Dog 2 as the sole JetPack 6.2.2 pilot. Dog 1 is
+often in active research use and must not be audited, rebooted, provisioned or
+flashed without a separately approved maintenance window.
 
 ## Safety model
 
@@ -43,6 +57,9 @@ scripts/
   provision-dog            check/apply wrapper for one provisioning stage
 playbooks/templates/
   audit-report.md.j2       local Markdown report produced by the audit
+docs/
+  maintenance-lifecycle.md check, configure, reset and recovery boundaries
+  jetpack-upgrade.md       destructive upgrade/backup/restore runbook
 ```
 
 Generated reports are written to `artifacts/`, which is ignored because the
@@ -100,6 +117,10 @@ Credential-like values in Netplan files are redacted before they enter the
 report. A Netplan file that cannot be parsed safely is omitted rather than
 copied verbatim. Failed diagnostic commands include their standard error and
 exit status so missing software can be distinguished from insufficient access.
+Audit schema 5 also records device-tree compatibility/source identifiers,
+NVIDIA boot-control state, UEFI entries, persistent filesystem identifiers and
+installed Jetson packages. These are evidence for upgrade planning, not enough
+on their own to select a recovery-mode flash configuration.
 
 The same command can later use a verified Tailscale MagicDNS name:
 

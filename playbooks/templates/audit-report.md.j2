@@ -41,6 +41,8 @@ Audit schema: `{{ audit_schema_version }}`
 
 - Model: `{{ (audit_jetson_model.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
 - Serial: `{{ (audit_jetson_serial.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+- Compatible identifiers: `{{ (audit_device_tree_compatible.content | default("") | b64decode).replace("\u0000", ", ").rstrip(", ") | default("unavailable", true) }}`
+- Device-tree source: `{{ (audit_device_tree_source.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
 
 ### Jetson Linux release
 
@@ -64,6 +66,38 @@ Audit schema: `{{ audit_schema_version }}`
 
 ```text
 {{ command_output(audit_root_mount, "command unavailable") }}
+```
+
+### Real mounts and persistent identifiers
+
+```text
+{{ command_output(audit_real_mounts, "mount identifiers unavailable") }}
+```
+
+### NVIDIA boot control
+
+Configuration:
+
+```text
+{{ command_output(audit_boot_control_config, "boot-control configuration unavailable") }}
+```
+
+Slot state:
+
+```text
+{{ command_output(audit_boot_slots, "boot-slot information unavailable") }}
+```
+
+### UEFI boot entries
+
+```text
+{{ command_output(audit_uefi_boot_entries, "UEFI boot entries unavailable") }}
+```
+
+### Installed NVIDIA Jetson packages
+
+```text
+{{ command_output(audit_jetson_packages, "NVIDIA package inventory unavailable") }}
 ```
 
 ### Provisioning account

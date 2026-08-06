@@ -22,3 +22,5 @@ inventory/host_vars/*/secrets.yml
 # Ignore all non-readme local documentation files
 *.md
 !README.md
+!docs/
+!docs/**/*.md
