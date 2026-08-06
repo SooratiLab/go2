@@ -54,13 +54,35 @@ roles/
   wifi/                    guarded NetworkManager profile configuration
 scripts/
   audit-dog                guarded wrapper for auditing one dog
+  cache_jetpack_archives.py resumable, verified NVIDIA archive cache
+  check_jetpack_readiness.py offline source and build-host validator
   provision-dog            check/apply wrapper for one provisioning stage
 playbooks/templates/
   audit-report.md.j2       local Markdown report produced by the audit
 docs/
   maintenance-lifecycle.md check, configure, reset and recovery boundaries
   jetpack-upgrade.md       destructive upgrade/backup/restore runbook
+jetpack/releases/
+  6.2.2.json               pinned carrier-image source and safety policy
 ```
+
+The carrier-specific image source is maintained separately in
+[`legion1581/unitree-jetpack`](https://github.com/legion1581/unitree-jetpack).
+Keep it as a sibling checkout rather than copying its destructive executor into
+this repository. Verify the selected source, host and dog policy without
+running any upstream code:
+
+```bash
+python3 scripts/cache_jetpack_archives.py --release 6.2.2
+python3 scripts/check_jetpack_readiness.py --dog dog2 --release 6.2.2
+```
+
+Both commands must run as a regular user. The cache helper validates the
+checkout, downloads only from NVIDIA into resumable `.partial` files, and
+renames an archive only after its size and digest match the manifest. It never
+extracts or executes downloaded content. A passing readiness result permits
+only local BSP preparation. It does not put a Jetson in recovery mode or
+authorise backup, restore or flash.
 
 Generated reports are written to `artifacts/`, which is ignored because the
 reports contain machine and network details.

@@ -6,10 +6,11 @@ partition backup and flashing require physical access to one explicitly
 identified dog, stable external power, an approved maintenance window and a
 separate Ubuntu host.
 
-Ordinary Ansible roles begin after the Jetson boots and is reachable. NVIDIA's
-host-side `Linux_for_Tegra` tools own recovery-mode backup, restore and flash.
-Keeping these executors separate prevents a normal configuration command from
-rewriting QSPI firmware or the root disk.
+Ordinary Ansible roles begin after the Jetson boots and is reachable. The
+carrier-specific [`legion1581/unitree-jetpack`](https://github.com/legion1581/unitree-jetpack)
+project prepares NVIDIA's `Linux_for_Tegra` tools with Go2 carrier DTBs and
+root-filesystem changes. Keeping that executor in a separate checkout prevents
+a normal configuration command from rewriting QSPI firmware or the root disk.
 
 ## Selected migration target
 
@@ -35,11 +36,51 @@ Version references:
 - [Jetson Linux 36.5 documentation](https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/)
 - [Orin Nano JetPack 6 firmware update path](https://docs.nvidia.com/jetson/orin-nano-devkit/user-guide/update_firmware.html)
 
-Pin the exact release and NVIDIA archive hashes in repository data before
-downloading a flash workspace. Do not silently replace 36.5 with a later 36.x
-or 39.x release because SDK Manager offers it.
+The provisioning release manifest pins `unitree-jetpack` commit
+`d6939d8509321998d6da1b4c31049f0889fea478` from its `go2-r1` branch and hashes
+the 6.2.2 scripts and DTBs. NVIDIA's 36.5 release page currently exposes a
+"Release sha1sum hashes" link that resolves to the older 36.4.4 list. The
+correct [36.5 hash file](https://developer.download.nvidia.com/embedded/L4T/r36_Release_v5.0/release/release_sha_hashes.txt)
+is available in NVIDIA's 36.5 release directory, and both required SHA-1 values
+are pinned in the manifest. Do not treat an archive's `BZh` header as an
+integrity check, and do not silently replace 36.5 with a later 36.x or 39.x
+release because SDK Manager offers it.
 
-## Do not confuse the two computers in a Go2
+Run the offline gate as a regular user from this repository:
+
+```bash
+python3 scripts/check_jetpack_readiness.py \
+  --dog dog2 \
+  --release 6.2.2 \
+  --source ../unitree-jetpack
+```
+
+The validator reads files and Git metadata directly. It does not source the
+upstream shell script, contact a dog or invoke NVIDIA tools. It verifies cached
+NVIDIA archives in `../unitree-jetpack/downloads/6.2.2/` before permitting BSP
+initialization and refuses a recovery-mode USB device during this offline
+phase.
+
+Populate that ignored cache through the manifest rather than by copying
+unidentified tarballs into it:
+
+```bash
+python3 scripts/cache_jetpack_archives.py \
+  --release 6.2.2 \
+  --source ../unitree-jetpack
+```
+
+The helper resumes into `.partial` files, accepts downloads only from NVIDIA,
+and atomically installs each archive after its expected size and digest match.
+It does not extract the archives or run upstream code.
+
+## Do not confuse the repositories or computers
+
+[`legion1581/unitree-jetpack`](https://github.com/legion1581/unitree-jetpack)
+is the relevant carrier-image project. Its `go2-r1` branch supports JetPack
+5.1.6, 6.2.2 and 7.2 on the Go2/R1 dock. For 6.2.2 it supplies Nano and NX DTBs,
+the no-carrier-EEPROM MB2 setting, a static `192.168.123.18/24` profile on
+`enP8p1s0`, and recovery Type-C host support.
 
 [`legion1581/go2_firmware_tools`](https://github.com/legion1581/go2_firmware_tools)
 manages Unitree robot firmware and Unitree partitions such as `pre-uboot`,
@@ -49,6 +90,15 @@ be used as the rollback mechanism for this migration.
 
 This runbook concerns only the NVIDIA companion Jetson. It must not update the
 Go2 motor controller, Unitree main computer or robot firmware.
+
+Do not run the upstream `backup`, `restore` or `flash` commands directly from
+an operator checklist. At the pinned revision they accept no dog identity,
+offer `--yes` to bypass confirmation, use the first NVIDIA USB device reported
+by `status`, and assume board configuration `jetson-orin-nano-devkit` with
+NVMe device `nvme0n1`. Provisioning must wrap these assumptions with exact
+identity, single-device, empty-output-directory and confirmation-token gates.
+The policy prohibits `--super`; the Go2 power rail and cooling have not been
+qualified for its 40 W mode.
 
 ## Fleet rollout policy
 
@@ -131,18 +181,22 @@ location.
 
 ### Full recovery-mode image backup
 
-Use the NVIDIA Driver Package matching the installed source release, currently
-L4T 35.3.1 on Dog 2, and NVIDIA's `Linux_for_Tegra/tools/backup_restore/`
-workflow. The backup tool and board configuration must match the actual module,
-carrier and root device. Follow the archived R35.3.1 guide rather than a 36.x
-command copied from a forum post:
+The pinned `unitree-jetpack` project wraps NVIDIA's
+`Linux_for_Tegra/tools/backup_restore/` workflow and includes Go2 carrier
+support. Its backup path is intended to operate on the installed release rather
+than install the release used by its recovery initrd. The board configuration,
+root device and restore-tool generation must still match the actual module,
+carrier, installed L4T 35.3.1 system and backup schema. Compare the wrapper to
+the archived R35.3.1 guide rather than trusting a command copied from a forum:
 
 - [R35.3.1 backup and flashing documentation](https://docs.nvidia.com/jetson/archives/r35.3.1/DeveloperGuide/text/SD/FlashingSupport.html)
 
-Do not put a concrete `l4t_backup_restore.sh` command in an operator checklist
-until recovery-mode enumeration has established the exact board name and the
-root device has been confirmed. A plausible but wrong board configuration can
-rewrite QSPI or the wrong storage device.
+Do not put a concrete upstream backup command in an operator checklist until
+recovery-mode enumeration has established the exact board name and the root
+device has been confirmed. A plausible but wrong board configuration can
+rewrite QSPI or the wrong storage device. The provisioning wrapper must also
+reject a non-empty destination because the upstream backup only warns before
+potentially overwriting files.
 
 Store the untouched source BSP, backup images, command transcript, tool
 version, board/root parameters and hashes together. The restore command must
@@ -152,11 +206,12 @@ independent copies.
 
 ## Phase 3: prepare the target offline
 
-On a supported x86-64 Ubuntu host:
+On a supported x86-64 Ubuntu host, using only a readiness-approved pinned
+checkout:
 
 1. Download the pinned Jetson Linux 36.5 Driver Package and sample root
-   filesystem from NVIDIA.
-2. Verify NVIDIA's published hashes before extraction.
+   filesystem with `cache_jetpack_archives.py`.
+2. Re-run the readiness validator and stop unless every check passes.
 3. Record host OS, free space, SDK Manager or BSP tool version and USB cable.
 4. Build a fresh target root filesystem without mixing files from the 35.3.1
    backup.
@@ -169,6 +224,17 @@ On a supported x86-64 Ubuntu host:
 Keep the source-backup BSP and target-flash BSP in separate, release-labelled
 directories. Never run a restore from the target workspace or a flash from the
 source-backup workspace.
+
+The pinned source requires `qemu-aarch64-static` while preparing the ARM64
+root filesystem. Install the Ubuntu `qemu-user-static` package as an explicit,
+reviewed host change before running readiness again. Do not rely on the
+upstream `init` command to attempt package installation partway through a
+build.
+
+The upstream image creates the `unitree` account with a published bootstrap
+password and enables console autologin. Treat those only as first-boot access.
+Credential rotation and disabling autologin must be a verified post-flash
+provisioning stage before the dog returns to shared use.
 
 ## Phase 4: recovery-mode gate and flash
 

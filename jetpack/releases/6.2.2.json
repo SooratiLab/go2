@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "release": {
+    "jetpack": "6.2.2",
+    "l4t": "36.5.0",
+    "ubuntu": "22.04",
+    "kernel": "5.15.185-tegra"
+  },
+  "source": {
+    "repository": "https://github.com/legion1581/unitree-jetpack.git",
+    "branch": "go2-r1",
+    "commit": "d6939d8509321998d6da1b4c31049f0889fea478",
+    "tree": "db7c878845c17198bc0a6309e3e15e8e57522031",
+    "project_version": "2.1.0"
+  },
+  "policy": {
+    "allowed_dogs": [
+      "dog2"
+    ],
+    "allow_super_mode": false,
+    "allow_bsp_init": true,
+    "require_verified_archives": true,
+    "offline_check_requires_no_recovery_device": true,
+    "minimum_free_gib": 120
+  },
+  "downloads": {
+    "driver_package": {
+      "url": "https://developer.download.nvidia.com/embedded/L4T/r36_Release_v5.0/release/Jetson_Linux_R36.5.0_aarch64.tbz2",
+      "filename": "jetson_linux_r36.5.0_aarch64.tbz2",
+      "size_bytes": 749830025,
+      "digest_algorithm": "sha1",
+      "digest": "96e691a6d2d618e22dd6cb0630ee17faaa4733e9",
+      "digest_source": "https://developer.download.nvidia.com/embedded/L4T/r36_Release_v5.0/release/release_sha_hashes.txt"
+    },
+    "sample_root_filesystem": {
+      "url": "https://developer.download.nvidia.com/embedded/L4T/r36_Release_v5.0/release/Tegra_Linux_Sample-Root-Filesystem_R36.5.0_aarch64.tbz2",
+      "filename": "sample_rootfs_r36.5.0_aarch64.tbz2",
+      "size_bytes": 1824677336,
+      "digest_algorithm": "sha1",
+      "digest": "7844cfc00ef92eeb85d699d17bcb787a1560d486",
+      "digest_source": "https://developer.download.nvidia.com/embedded/L4T/r36_Release_v5.0/release/release_sha_hashes.txt"
+    }
+  },
+  "host": {
+    "architecture": "x86_64",
+    "distribution": "ubuntu",
+    "supported_versions": [
+      "20.04",
+      "22.04"
+    ],
+    "required_commands": [
+      "bash",
+      "git",
+      "lsusb",
+      "qemu-aarch64-static",
+      "rsync",
+      "sudo",
+      "tar",
+      "wget"
+    ]
+  },
+  "expected_environment": {
+    "JP_VER": "6.2.2",
+    "L4T_VER": "36.5.0",
+    "KVER": "5.15.185-tegra",
+    "BOARD_CONF": "jetson-orin-nano-devkit",
+    "BOARD_CONF_SUPER": "jetson-orin-nano-devkit-super",
+    "ROOT_DEV": "nvme0n1p1",
+    "NET_IFACE": "enP8p1s0",
+    "STATIC_IP": "192.168.123.18/24",
+    "GATEWAY": "",
+    "DNS": ""
+  },
+  "files": {
+    "VERSION": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c",
+    "go2_custom_jetpack.sh": "f6303d1f5fd10207ea966072923cbdf07019b4175235fc065c6d7503c3a69b5c",
+    "versions/6.2.2/version.env": "9ee1e27b770ddfea0930221e52174b96815c72e0b5364463faeb38406204a5b3",
+    "versions/6.2.2/patches/10-install-carrier-dtb.sh": "6431fd96ac0896b3bd0cb85bcd4389cb8d9d5aaa164dd788a51d5f853728d403",
+    "versions/6.2.2/patches/20-mb2-eeprom-fix.sh": "34392eb993cbf50ae022125d4d96f1fa2a9dfffcc10aaf9072dd0a3eb108217d",
+    "versions/6.2.2/patches/30-rootfs-user.sh": "0407213226ea89d1ffc5e4edc6126e47f76485b97303d128997c5411636840c5",
+    "versions/6.2.2/patches/40-rootfs-static-ip.sh": "6d860aebf5ed888fc2949fdc9cdc20f54cffa88f444db083d62c28bbe1c12b00",
+    "versions/6.2.2/patches/50-enable-typec-host.sh": "2d1c0105c407760e3b9edc203669d72c7da31c0c0e2116e969d0475b99f918ed",
+    "versions/6.2.2/dtb/tegra234-p3768-0000+p3767-0000-nv-super.dtb": "9e940acb7aa76687414fa61bd4a97b405cb8ffa535360b842962577cde79de4e",
+    "versions/6.2.2/dtb/tegra234-p3768-0000+p3767-0000-nv.dtb": "7ea1b2635d6a1eb644933985067d1aca8ce8ae5c211431e93ea061d45b95703b",
+    "versions/6.2.2/dtb/tegra234-p3768-0000+p3767-0003-nv-super.dtb": "39d5b41d62c53278b037d5259252cf321d4a423fc6381057307f55a291124a0d",
+    "versions/6.2.2/dtb/tegra234-p3768-0000+p3767-0003-nv.dtb": "eb8ffbfed97eb37f8d6a940b4c0f19f7840a2bb250b58aaed9c13dbf1a1c7d1a"
+  }
+}
