@@ -157,6 +157,13 @@ Stop if the runtime identity cannot be reconciled with the physical module and
 recovery-mode USB identity. "Orin Nano Developer Kit" is not sufficiently
 specific to select a destructive board configuration.
 
+Dog 2's schema-5 audit on 6 August 2026 reports module SKU `p3767-0003`, the
+`p3768-0000` carrier path, TNSPEC `3767-300-0003`, boot storage `nvme0n1` and
+root filesystem `nvme0n1p1`. Both bootloader slots report normal on L4T
+35.3.1. These runtime facts match the Nano DTB and standard board/storage
+settings in the pinned image source. They do not replace checking the physical
+label and recovery-mode identity before a backup or flash.
+
 ## Phase 2: two independent backups
 
 ### Logical configuration export
@@ -295,6 +302,21 @@ If boot, network recovery or required hardware support cannot be restored
 within the maintenance window, stop debugging and use the reviewed
 release-matched NVIDIA restore workflow. Do not experiment on Dog 1 as a way
 to diagnose Dog 2.
+
+## Package maintenance before migration
+
+Do not use a blanket `apt upgrade` as preparation for this migration. A Dog 2
+simulation on 6 August 2026 proposed 734 packages for a conservative upgrade
+and 764 for a full upgrade. The set spans libc, systemd, NetworkManager,
+OpenSSH, Tailscale, 237 or more ROS Noetic packages and Gazebo, but proposes no
+`nvidia-l4t-*` update. It therefore changes most of the working host without
+updating the Jetson BSP or reducing the need for a recovery-mode reimage.
+
+Ubuntu 20.04 has also left standard security maintenance, and Dog 2 is not
+enrolled in Ubuntu Pro/ESM. If the JetPack migration is deferred, review
+security and remote-access packages in small groups during a physical
+maintenance window with direct Ethernet recovery. Do not update Tailscale,
+OpenSSH or NetworkManager when Tailscale is the only available connection.
 
 ## Designing for later JetPack releases
 
