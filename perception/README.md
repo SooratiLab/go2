@@ -798,8 +798,8 @@ that's already using a tiny fraction of its budget.
 ## Testing
 
 ```bash
-pip install numpy scipy scikit-learn pytest   # or: apt install python3-numpy python3-scipy python3-sklearn
-python3 -m pytest perception/tests evaluation/tests export/tests merge/tests
+uv sync --locked
+uv run --locked python -m pytest perception/tests evaluation/tests merge/tests
 ```
 
 These cover the pure clustering/assignment/Kalman-filter/plausibility-gate
@@ -810,6 +810,11 @@ the response/actuation state machines
 fast repeatable check to run after touching any of the three modules. They
 do not exercise `online_perception_node.py` itself (the ROS wiring) -- that
 still needs the bag-replay check below.
+
+The separate `export/tests` suite imports the ROS export node and requires a
+sourced ROS 2 Humble environment with `rclpy`. The deployment image continues
+to obtain ROS and its Python bindings from apt; the offline uv environment
+does not replace or overlay those packages.
 
 ## Running it
 

@@ -141,13 +141,23 @@ so `evaluation/` runs them directly against a session's already-exported
 PCD frames + poses CSV.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r evaluation/requirements.txt
+uv sync --locked
 
 # a session already lives under data/ -- see evaluation/README.md for
 # which ones and where they came from
-python3 evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
+uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
     --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/soton_indoor_dog1_tracks.csv
+```
+
+`uv.lock` is the source of truth for this ROS-free environment. For systems
+that still use pip, `evaluation/requirements.txt` is an exact export of the
+same runtime lock and can be installed into a normal virtual environment.
+Regenerate it after changing dependencies with:
+
+```bash
+uv lock
+uv export --locked --no-dev --no-emit-project --no-hashes \
+    --format requirements-txt --output-file evaluation/requirements.txt
 ```
 
 Writes a tracks CSV, a frame-by-frame gif, and (with `--kei-tracks`)

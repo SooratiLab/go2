@@ -32,7 +32,7 @@ visibility gate; the experiment uses the temporal range-image accumulator in
 tracking parameters:
 
 ```bash
-python3 evaluation/compare_occlusion_detector.py \
+uv run --locked python evaluation/compare_occlusion_detector.py \
     data/2026-05-12_soton_indoor_dog1
 ```
 
@@ -112,7 +112,7 @@ standing, and no-person scenes first.
 against the established detector:
 
 ```bash
-python3 evaluation/compare_free_space_detector.py \
+uv run --locked python evaluation/compare_free_space_detector.py \
     data/2026-05-12_soton_indoor_dog1_scan1
 ```
 
@@ -143,7 +143,7 @@ frame boundary; casting every ray from that pose is physically invalid.
 established previous-frame detector:
 
 ```bash
-python3 evaluation/compare_temporal_consensus.py \
+uv run --locked python evaluation/compare_temporal_consensus.py \
     data/2026-05-12_soton_indoor_dog1 \
     --history-frames 3 --min-changed-ratio 0.5
 ```
@@ -175,7 +175,7 @@ points or tracks as better detection.
 established visibility gate:
 
 ```bash
-python3 evaluation/compare_visibility_tolerance.py \
+uv run --locked python evaluation/compare_visibility_tolerance.py \
     data/2026-04-24_walk_test --tolerance-range-ratio 0.02
 ```
 
@@ -197,7 +197,7 @@ FastLIO pose. It writes `response.csv`, `response_summary.json`, and
 `response.png`:
 
 ```bash
-python3 evaluation/response_evaluator.py \
+uv run --locked python evaluation/response_evaluator.py \
     data/2026-05-12_soton_indoor_dog1 \
     --tracks-csv output/2026-05-12_soton_indoor_dog1/2026-05-12_soton_indoor_dog1_tracks.csv
 ```
@@ -240,18 +240,20 @@ timing checks on the deployment hardware.
 Needs a session directory (under `data/`) containing `pcd/frame_*.pcd` and
 `poses.csv`, matching `export_fastlio.py`'s own output layout exactly --
 copy one over from `kei-stuff/lidar-perception/data/<session>/` if it
-isn't already in `data/`.
+isn't already in `data/`. From the repository root, create the locked
+ROS-free environment once with `uv sync --locked`. Run the commands below
+through `uv run --locked` so they cannot silently update the lock.
 
 ```bash
 # current pipeline only, no reference to compare against
-python3 evaluation/compare_pipelines.py data/2026-05-13_dds_test_dog1
+uv run --locked python evaluation/compare_pipelines.py data/2026-05-13_dds_test_dog1
 
 # full comparison against Kei's own track_motion.py output for the same session
-python3 evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
+uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
     --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/soton_indoor_dog1_tracks.csv
 
 # re-tune a parameter and skip the gif (the slowest step) while iterating
-python3 evaluation/compare_pipelines.py data/2026-05-12_fallback_dog1 \
+uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_fallback_dog1 \
     --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/fallback_dog1_tracks.csv \
     --min-hits 3 --no-gif
 ```
@@ -331,11 +333,14 @@ not that the tracker actually improved that much.
 
 ## Testing
 
-From the repository root, all suites can now be collected together:
+From the repository root, the ROS-free suites run in the locked environment:
 
 ```bash
-python3 -m pytest perception/tests evaluation/tests export/tests merge/tests
+uv run --locked python -m pytest perception/tests evaluation/tests merge/tests
 ```
+
+`export/tests` imports `rclpy` through the export node and therefore belongs
+in a sourced ROS 2 Humble environment, not this offline environment.
 
 `test_pcd_io.py` covers the binary PCD reader directly.
 `test_offline_pipeline.py` uses small synthetic sessions to check both the

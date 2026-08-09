@@ -294,7 +294,7 @@ def plot_summary(kei_persistent, kei_singleton, current_tracks, session_name, ou
 
     kei_spans = [len(obs) for obs in kei_persistent.values()]
     current_spans = [len(obs) for obs in current_tracks.values()]
-    axes[1].boxplot([kei_spans, current_spans], labels=labels)
+    axes[1].boxplot([kei_spans, current_spans], tick_labels=labels)
     axes[1].set_ylabel("frames observed per persistent/confirmed track")
     axes[1].set_title("Per-track persistence\n(both pipelines' real tracks, noise excluded)")
 
