@@ -11,6 +11,11 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PIN_PATTERN = re.compile(r"^([A-Za-z0-9_.-]+)==([^=\s]+)$")
+UV_IMAGE_PATTERN = re.compile(
+    r"^COPY\s+--from=ghcr\.io/astral-sh/uv:[^@\s]+"
+    r"@sha256:[0-9a-f]{64}\s+\\$",
+    re.MULTILINE,
+)
 
 
 def read_pins(path: Path) -> dict[str, str]:
@@ -54,6 +59,12 @@ def main() -> int:
         raise ValueError("controller base image must be pinned by SHA-256 digest")
     if "requirements-controller.lock" not in dockerfile:
         raise ValueError("controller Dockerfile does not install the lock file")
+    if UV_IMAGE_PATTERN.search(dockerfile) is None:
+        raise ValueError("controller uv image must be pinned by SHA-256 digest")
+    if "uv pip install" not in dockerfile or "--system" not in dockerfile:
+        raise ValueError("controller Dockerfile must install the lock with system uv")
+    if "python3 -m pip install" in dockerfile:
+        raise ValueError("controller Dockerfile still installs dependencies with pip")
 
     print(
         f"Controller lock is consistent: {len(direct)} direct, "

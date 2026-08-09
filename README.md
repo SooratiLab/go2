@@ -114,7 +114,9 @@ Python. The build records the invoking user's numeric UID and GID in the
 controller so SSH and generated artifacts work without running the container
 as root. Rebuild the image when using the checkout from a different local
 account. The Python base image is pinned by digest and the complete dependency
-set is recorded in `requirements-controller.lock`.
+set is recorded in `requirements-controller.lock`. The image copies a
+digest-pinned `uv` binary solely for installing that lock; `uv` does not
+manage the laptop's Python or become part of the controller requirements.
 
 Run an audit by naming exactly one inventory dog and its reachable address:
 
