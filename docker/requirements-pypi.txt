@@ -1,0 +1,11 @@
+# PyPI-only layer for the ROS Humble image. Numerical and plotting packages
+# remain apt-owned so the scoring runtime matches lidar-work's container.
+absl-py==2.5.0
+etils==1.13.0
+fsspec==2026.7.0
+glfw==2.10.2
+importlib-resources==6.5.2
+mujoco==3.11.0
+mujoco-lidar==0.3.3
+typing-extensions==4.15.0
+zipp==3.23.0

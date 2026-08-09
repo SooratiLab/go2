@@ -1,0 +1,20 @@
+[project]
+name = "go2-mid360-sim"
+version = "0.1.0"
+description = "MuJoCo Mid-360 simulation testbed with ground-truth scoring for Go2 clustering/tracking verification"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    # CPU backend only -- GPU backends (taichi/jax/warp) are optional extras
+    # of mujoco-lidar and deliberately not installed by default.
+    "mujoco-lidar==0.3.3",
+    # Pinned: newer matplotlib requires numpy>=1.23, and the container
+    # runtime (matching lidar-work) stays on the ROS Humble apt numpy 1.21.
+    # Keeping the host environment on the same numpy major/minor family
+    # avoids behaviour that only exists in one of the two runtimes.
+    "matplotlib==3.7.5",
+    "numpy>=1.21,<2",
+    # Host-side equivalents of the container's apt python3-scipy/sklearn,
+    # needed to run lidar-work's rclpy-free tracking code outside Docker.
+    "scipy>=1.8",
+    "scikit-learn>=1.0",
+]

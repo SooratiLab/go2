@@ -1,0 +1,38 @@
+services:
+  export:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: go2-mid360-sim:latest
+    # Write bind-mounted artifacts as the host operator rather than root.
+    user: "${SIM_UID:-1000}:${SIM_GID:-1000}"
+    environment:
+      HOME: /tmp
+    command:
+      - export
+      - --scenario
+      - stationary_walker
+      - --session-dir
+      - /data/session
+      - --overwrite
+    volumes:
+      - ${SIM_SESSION_DIR:-../data/docker_run}:/data/session
+    profiles: ["export"]
+
+  score:
+    image: go2-mid360-sim:latest
+    user: "${SIM_UID:-1000}:${SIM_GID:-1000}"
+    environment:
+      HOME: /tmp
+    command:
+      - score
+      - /data/session
+      - --lidar-work
+      - /opt/lidar-work
+      - --out
+      - /output/metrics.json
+    volumes:
+      - ${SIM_SESSION_DIR:-../data/docker_run}:/data/session:ro
+      - ${SIM_OUTPUT_DIR:-../output/docker_run}:/output
+      - ${LIDAR_WORK_PATH:-../../lidar-work-ramis}:/opt/lidar-work:ro
+    profiles: ["score"]
