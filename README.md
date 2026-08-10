@@ -9,6 +9,20 @@ this repository. It deliberately excludes LiDAR processing, SLAM,
 navigation, GUI tools, computer vision and generic PyPI machine-learning
 dependencies.
 
+## When this repository is useful
+
+This is an optional robot-facing boundary, not a prerequisite for offline
+evaluation, MuJoCo/Gazebo simulation or read-only perception. It becomes useful
+when LiDAR, navigation and other independent components can all request a stop:
+each producer publishes its own Boolean decision, this project arbitrates those
+decisions, and only one adapter knows how to form Unitree commands. That keeps
+hardware command details out of the algorithm repositories and prevents one
+producer from accidentally clearing another producer's request.
+
+The boundary and dry-run behaviour are tested. Enabled physical `StopMove`
+actuation remains an operator-controlled validation task and is not required
+for the current simulation-first perception work.
+
 ## Safety model
 
 The default service is read-only. It subscribes to the robot's
