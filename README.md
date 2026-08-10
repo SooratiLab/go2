@@ -4,6 +4,11 @@ Reproducible inspection, configuration and recovery planning for the Jetson
 installed in each Unitree Go2. The project keeps common configuration in
 Ansible, while values tied to a particular dog or sensor live in inventory.
 
+This repository is the operator entry point for debugging setup differences,
+applying reviewed configuration and recovering a dog when a Jetson image must
+be replaced. The immediate hardware goal is a safe JetPack 6.2.2 pilot on Dog
+2. Dog 1 is not consistently available and remains outside that experiment.
+
 Ansible provisioning starts from a bootable Jetson with the `unitree` account
 reachable over SSH. Recovery-mode backup and JetPack flashing are documented
 as part of the same maintenance lifecycle, but use a separate destructive
@@ -22,6 +27,11 @@ Choose the required workflow before connecting a dog:
 The JetPack document proposes Dog 2 as the sole JetPack 6.2.2 pilot. Dog 1 is
 often in active research use and must not be audited, rebooted, provisioned or
 flashed without a separately approved maintenance window.
+
+The current tools validate policy, cache pinned NVIDIA inputs and prepare the
+build host. They do not claim that Dog 2 has been backed up or flashed. The
+backup, recovery-mode identification, flash and post-flash acceptance gates in
+the runbook must all be recorded before the pilot is considered complete.
 
 ## Safety model
 
