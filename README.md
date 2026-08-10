@@ -72,6 +72,10 @@ uv run python harness/run_matrix.py --overwrite
 # Preserve the same failed checks but return 0 while collecting a baseline.
 uv run python harness/run_matrix.py --overwrite --no-enforce-acceptance
 
+# Add the sloped-surface and low-hazard regression guards.
+uv run python harness/run_matrix.py \
+    --include-guards --overwrite --no-enforce-acceptance
+
 # Run one density configuration without changing the established defaults.
 uv run python harness/run_matrix.py \
     --session-root data/density_sweep/stride_2_voxel_003 \
@@ -112,6 +116,21 @@ only one additional covered frame and worsen the accuracy/cost tradeoff in
 this setup. Ray stride 4 and 0.05 m voxels remain the baseline; the next
 detector experiment should improve surface discrimination rather than rely on
 density alone.
+
+`--include-guards` appends two conservative transfer checks without changing
+the established four-scene default:
+
+- `moving_slope_empty` exposes a static 10-degree ramp to the moving sensor
+  and requires zero confirmed, false, or unmatched tracks.
+- `stationary_low_hazard` moves a 0.30 m-tall object along the walker path. It
+  must be detected within 3 s, cover at least half its moving frames, retain
+  one ID, and stay within the reviewed position and speed limits.
+
+Both guards pass at the default density. The slope produces zero tracks. The
+low hazard is detected after 1.9 s with 8/9 moving-frame coverage, one ID,
+0.250 m position RMSE, and 0.091 m/s speed MAE. These are regression guards
+for later surface-aware filtering, not evidence of articulated animal or wheel
+modelling.
 
 An existing export is not replaced implicitly. Pass `--overwrite` when the
 generated PCD, pose, ground-truth, and scenario files in that session should be

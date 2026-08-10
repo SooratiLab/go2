@@ -13,6 +13,11 @@ MATRIX_SCENARIOS = (
     'moving_walker',
 )
 
+GUARD_SCENARIOS = (
+    'moving_slope_empty',
+    'stationary_low_hazard',
+)
+
 
 def positive_int(value):
     parsed = int(value)
@@ -72,6 +77,9 @@ def build_parser(repo):
         help='perception voxel size in metres passed to every score '
              '(default 0.05)')
     parser.add_argument(
+        '--include-guards', action='store_true',
+        help='also run the sloped-surface and low-hazard regression scenes')
+    parser.add_argument(
         '--no-enforce-acceptance', action='store_true',
         help='write the complete summary without returning a matrix failure')
     return parser
@@ -110,8 +118,11 @@ def main(argv=None):
     lidar_work = Path(args.lidar_work).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
+    scenarios = MATRIX_SCENARIOS
+    if args.include_guards:
+        scenarios += GUARD_SCENARIOS
     scenario_summaries = []
-    for scenario in MATRIX_SCENARIOS:
+    for scenario in scenarios:
         session_dir = session_root / scenario
         metrics_path = output_root / scenario / 'metrics.json'
 
@@ -134,6 +145,7 @@ def main(argv=None):
         'configuration': {
             'ray_stride': args.ray_stride,
             'voxel_size_m': args.voxel_size,
+            'include_guards': args.include_guards,
         },
         'scenarios': scenario_summaries,
     }
@@ -141,7 +153,7 @@ def main(argv=None):
     with open(summary_path, 'w') as f:
         json.dump(summary, f, indent=2)
 
-    print(f"\nFour-scene matrix (ray stride {args.ray_stride}, "
+    print(f"\n{len(scenarios)}-scene matrix (ray stride {args.ray_stride}, "
           f"voxel {args.voxel_size:g} m)")
     for result in scenario_summaries:
         print(f"  {result['scenario']}: {result['acceptance']} "

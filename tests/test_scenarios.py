@@ -2,7 +2,8 @@ import unittest
 
 import numpy as np
 
-from sim.scenarios import (MovingEmpty, MovingWalker, StationaryEmpty,
+from sim.scenarios import (MovingEmpty, MovingSlopeEmpty, MovingWalker,
+                           StationaryEmpty, StationaryLowHazard,
                            StationaryWalker)
 
 
@@ -11,7 +12,9 @@ class StationaryEmptyTest(unittest.TestCase):
         scenario = StationaryEmpty()
 
         self.assertEqual((), scenario.object_ids)
-        self.assertEqual(('lidar_mount', 'walker'), scenario.mocap_body_ids)
+        self.assertEqual(
+            ('lidar_mount', 'walker', 'low_hazard', 'ramp'),
+            scenario.mocap_body_ids)
         self.assertAlmostEqual(0.0, scenario.sensor_position(10.0)[0])
 
 
@@ -89,6 +92,50 @@ class MovingWalkerTest(unittest.TestCase):
             np.testing.assert_allclose(
                 moving_empty.sensor_position(t),
                 moving_walker.sensor_position(t))
+
+
+class MovingSlopeEmptyTest(unittest.TestCase):
+    def setUp(self):
+        self.scenario = MovingSlopeEmpty()
+
+    def test_has_static_ramp_but_no_ground_truth_objects(self):
+        self.assertEqual((), self.scenario.object_ids)
+        self.assertEqual(('ramp',), self.scenario.environment_body_ids)
+        self.assertEqual(
+            ('lidar_mount', 'ramp', 'walker', 'low_hazard'),
+            self.scenario.mocap_body_ids)
+
+    def test_reuses_moving_empty_sensor_trajectory(self):
+        baseline = MovingEmpty()
+
+        for t in (0.0, 8.0, 20.0):
+            np.testing.assert_allclose(
+                baseline.sensor_position(t), self.scenario.sensor_position(t))
+
+
+class StationaryLowHazardTest(unittest.TestCase):
+    def setUp(self):
+        self.scenario = StationaryLowHazard()
+
+    def test_tracks_only_the_low_object(self):
+        self.assertEqual(('low_hazard',), self.scenario.object_ids)
+        self.assertEqual(
+            ('lidar_mount', 'low_hazard', 'walker', 'ramp'),
+            self.scenario.mocap_body_ids)
+
+    def test_object_is_low_and_moves_for_nine_seconds(self):
+        state = self.scenario.state(
+            'low_hazard', self.scenario.t_start + 2.0)
+
+        self.assertTrue(state.moving)
+        self.assertAlmostEqual(0.15, state.position[2])
+        self.assertAlmostEqual(1.0, state.velocity[0])
+        self.assertAlmostEqual(
+            9.0, self.scenario.t_end - self.scenario.t_start)
+
+    def test_rejects_walker_id(self):
+        with self.assertRaises(KeyError):
+            self.scenario.state('walker', 8.0)
 
 
 if __name__ == '__main__':

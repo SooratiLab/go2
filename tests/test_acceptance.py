@@ -1,6 +1,7 @@
 import unittest
 
-from harness.acceptance import evaluate_acceptance
+from harness.acceptance import (DEFAULT_ACCEPTANCE_PATH, evaluate_acceptance,
+                                load_acceptance)
 
 
 class AcceptanceTest(unittest.TestCase):
@@ -45,6 +46,17 @@ class AcceptanceTest(unittest.TestCase):
 
         self.assertEqual('not_configured', result['status'])
         self.assertIsNone(result['passed'])
+
+    def test_surface_guards_have_reviewed_limits(self):
+        limits = load_acceptance(DEFAULT_ACCEPTANCE_PATH)
+
+        self.assertEqual(
+            0,
+            limits['moving_slope_empty']['metrics'][
+                'n_confirmed_tracks']['max'])
+        low_hazard = limits['stationary_low_hazard']['objects']['low_hazard']
+        self.assertEqual(3.0, low_hazard['first_detection_latency_s']['max'])
+        self.assertEqual(0.5, low_hazard['frame_coverage']['min'])
 
 
 if __name__ == '__main__':

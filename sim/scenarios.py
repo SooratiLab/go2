@@ -25,14 +25,16 @@ class ScriptedScenario:
     """Common sensor trajectory boundary for every scripted scene."""
 
     object_ids = ()
-    inactive_object_ids = ()
+    environment_body_ids = ()
+    inactive_body_ids = ()
     sensor_body_id = "lidar_mount"
     sensor_z = 0.5
 
     @property
     def mocap_body_ids(self):
-        return (self.sensor_body_id,) + tuple(
-            self.object_ids) + tuple(self.inactive_object_ids)
+        return ((self.sensor_body_id,) + tuple(self.object_ids) +
+                tuple(self.environment_body_ids) +
+                tuple(self.inactive_body_ids))
 
     def sensor_position(self, t: float) -> np.ndarray:
         """Exact lidar position in metres in the MuJoCo world frame."""
@@ -42,10 +44,10 @@ class ScriptedScenario:
         data.mocap_pos[mocap_ids[self.sensor_body_id]] = self.sensor_position(t)
 
     def park_inactive_objects(self, data, mocap_ids: dict):
-        # Empty scenarios share the MJCF with walker scenarios. Parking unused
-        # mocap geoms below the floor keeps them out of ray traces without
-        # maintaining nearly identical scene files.
-        for body_id in self.inactive_object_ids:
+        # Scenarios share one MJCF. Parking unused mocap geoms below the floor
+        # keeps them out of ray traces without maintaining nearly identical
+        # scene files for each combination of objects and surfaces.
+        for body_id in self.inactive_body_ids:
             data.mocap_pos[mocap_ids[body_id]] = np.array([0.0, 0.0, -10.0])
 
 
@@ -87,7 +89,7 @@ class StationaryEmpty(ScriptedScenario):
     """Stationary sensor in an empty room for the false-positive floor."""
 
     name = "stationary_empty"
-    inactive_object_ids = ("walker",)
+    inactive_body_ids = ("walker", "low_hazard", "ramp")
 
     def __init__(self, duration=20.0):
         self.duration = duration
@@ -112,6 +114,8 @@ class StationaryWalker(ScriptedScenario):
 
     name = "stationary_walker"
     object_ids = ("walker",)
+    tracked_object_id = "walker"
+    inactive_body_ids = ("low_hazard", "ramp")
 
     def __init__(self, duration=20.0, walk_y=2.5, x_start=-4.5, x_end=4.5,
                  speed=1.2, t_start=6.0, z_center=0.85):
@@ -131,7 +135,7 @@ class StationaryWalker(ScriptedScenario):
                 f"{duration}s scenario ends")
 
     def state(self, object_id: str, t: float) -> ObjectState:
-        if object_id != "walker":
+        if object_id != self.tracked_object_id:
             raise KeyError(f"unknown object {object_id!r}")
         if t <= self.t_start:
             x = self.x_start
@@ -149,15 +153,16 @@ class StationaryWalker(ScriptedScenario):
 
     def motion_window(self, object_id: str):
         """(t_start, t_end) of actual motion for the given object."""
-        if object_id != "walker":
+        if object_id != self.tracked_object_id:
             raise KeyError(f"unknown object {object_id!r}")
         return self.t_start, self.t_end
 
     def apply(self, data, mocap_ids: dict, t: float):
         """Set mocap body positions in the MuJoCo data for time t."""
         self.apply_sensor(data, mocap_ids, t)
-        state = self.state("walker", t)
-        data.mocap_pos[mocap_ids["walker"]] = state.position
+        state = self.state(self.tracked_object_id, t)
+        data.mocap_pos[mocap_ids[self.tracked_object_id]] = state.position
+        self.park_inactive_objects(data, mocap_ids)
 
 
 class MovingEmpty(LinearSensorMotion, ScriptedScenario):
@@ -170,7 +175,7 @@ class MovingEmpty(LinearSensorMotion, ScriptedScenario):
     """
 
     name = "moving_empty"
-    inactive_object_ids = ("walker",)
+    inactive_body_ids = ("walker", "low_hazard", "ramp")
 
     def __init__(self, duration=20.0, x_start=-3.0, x_end=3.0,
                  travel_y=-3.0, speed=0.5, t_start=4.0):
@@ -195,9 +200,41 @@ class MovingWalker(LinearSensorMotion, StationaryWalker):
         self.configure_sensor_motion(duration)
 
 
+class MovingSlopeEmpty(MovingEmpty):
+    """Moving sensor viewing a static incline with no dynamic objects."""
+
+    name = "moving_slope_empty"
+    environment_body_ids = ("ramp",)
+    inactive_body_ids = ("walker", "low_hazard")
+    ramp_position = np.array([0.0, 0.0, 0.40])
+
+    def apply(self, data, mocap_ids: dict, t: float):
+        self.apply_sensor(data, mocap_ids, t)
+        # The ramp geom carries its fixed 10-degree rotation in MJCF. Only its
+        # position is scripted so the same body can be parked in other scenes.
+        data.mocap_pos[mocap_ids["ramp"]] = self.ramp_position
+        self.park_inactive_objects(data, mocap_ids)
+
+
+class StationaryLowHazard(StationaryWalker):
+    """Stationary sensor observing a moving object only 0.30 m tall."""
+
+    name = "stationary_low_hazard"
+    object_ids = ("low_hazard",)
+    tracked_object_id = "low_hazard"
+    inactive_body_ids = ("walker", "ramp")
+
+    def __init__(self, duration=20.0):
+        # A slower 1 m/s path keeps the low object in motion for nine seconds,
+        # long enough to distinguish genuine preservation from one lucky hit.
+        super().__init__(duration=duration, speed=1.0, z_center=0.15)
+
+
 SCENARIOS = {
     StationaryEmpty.name: StationaryEmpty,
     StationaryWalker.name: StationaryWalker,
     MovingEmpty.name: MovingEmpty,
     MovingWalker.name: MovingWalker,
+    MovingSlopeEmpty.name: MovingSlopeEmpty,
+    StationaryLowHazard.name: StationaryLowHazard,
 }

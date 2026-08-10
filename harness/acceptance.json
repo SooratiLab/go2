@@ -42,5 +42,27 @@
         "speed_mae_m_s": {"max": 0.2}
       }
     }
+  },
+  "moving_slope_empty": {
+    "metrics": {
+      "n_confirmed_tracks": {"max": 0},
+      "n_false_tracks": {"max": 0},
+      "n_unmatched_track_rows": {"max": 0}
+    }
+  },
+  "stationary_low_hazard": {
+    "metrics": {
+      "n_false_tracks": {"max": 0},
+      "n_unmatched_track_rows": {"max": 0}
+    },
+    "objects": {
+      "low_hazard": {
+        "first_detection_latency_s": {"max": 3.0},
+        "frame_coverage": {"min": 0.5},
+        "fragmentation_track_ids": {"max": 1},
+        "position_rmse_m": {"max": 0.8},
+        "speed_mae_m_s": {"max": 0.3}
+      }
+    }
   }
 }

@@ -3,8 +3,9 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 
-from harness.run_matrix import (build_export_command, build_parser,
-                                build_score_command, summarize_metrics)
+from harness.run_matrix import (GUARD_SCENARIOS, build_export_command,
+                                build_parser, build_score_command,
+                                summarize_metrics)
 
 
 class MatrixSummaryTest(unittest.TestCase):
@@ -48,6 +49,7 @@ class MatrixDensityArgumentsTest(unittest.TestCase):
 
         self.assertEqual(4, args.ray_stride)
         self.assertAlmostEqual(0.05, args.voxel_size)
+        self.assertFalse(args.include_guards)
 
     def test_density_overrides_are_parsed(self):
         args = build_parser(self.repo).parse_args([
@@ -55,6 +57,14 @@ class MatrixDensityArgumentsTest(unittest.TestCase):
 
         self.assertEqual(2, args.ray_stride)
         self.assertAlmostEqual(0.03, args.voxel_size)
+
+    def test_guard_scenes_are_opt_in(self):
+        args = build_parser(self.repo).parse_args(['--include-guards'])
+
+        self.assertTrue(args.include_guards)
+        self.assertEqual(
+            ('moving_slope_empty', 'stationary_low_hazard'),
+            GUARD_SCENARIOS)
 
     def test_nonpositive_density_is_rejected(self):
         parser = build_parser(self.repo)

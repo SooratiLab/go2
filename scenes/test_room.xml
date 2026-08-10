@@ -53,5 +53,28 @@
             fromto="0 0 -0.65 0 0 0.65"
             contype="0" conaffinity="0" rgba="0.8 0.25 0.25 1"/>
     </body>
+
+    <!--
+      Low-hazard regression object: a 0.30 m-tall box approximates the height
+      scale of a small animal or low wheel assembly without claiming an
+      articulated dog model. It follows the same scripted path as the walker
+      only in stationary_low_hazard; other scenarios park it below the floor.
+    -->
+    <body name="low_hazard" mocap="true" pos="-4.5 2.5 0.15">
+      <geom name="low_hazard_body" type="box" size="0.25 0.18 0.15"
+            contype="0" conaffinity="0" rgba="0.25 0.55 0.85 1"/>
+    </body>
+
+    <!--
+      Static 10-degree ramp guard. The 2 m half-length and 0.40 m centre
+      height put its lower edge at floor level. It is visible only in
+      moving_slope_empty; all other scenarios park the mocap body below the
+      floor. Quaternion ordering is MuJoCo w x y z.
+    -->
+    <body name="ramp" mocap="true" pos="0 0 0.40">
+      <geom name="ramp_surface" type="box" size="2.0 1.0 0.05"
+            quat="0.9961947 0 0.0871557 0"
+            contype="0" conaffinity="0" rgba="0.55 0.65 0.45 1"/>
+    </body>
   </worldbody>
 </mujoco>
