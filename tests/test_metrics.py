@@ -56,6 +56,8 @@ class MetricsTest(unittest.TestCase):
             frame_stamps=[0.0, 1.0, 2.0])
 
         self.assertEqual([9], result['false_track_ids'])
+        self.assertEqual(1, result['n_unmatched_track_rows'])
+        self.assertEqual([9], result['unmatched_track_row_ids'])
         self.assertEqual(1, result['objects']['walker']['frames_detected'])
         self.assertEqual(3, result['objects']['walker']['frames_in_window'])
         self.assertAlmostEqual(

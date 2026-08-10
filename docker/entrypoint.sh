@@ -10,12 +10,16 @@ case "${1:-}" in
     shift
     exec python3 /opt/go2-mid360-sim/harness/score_session.py "$@"
     ;;
+  matrix)
+    shift
+    exec python3 /opt/go2-mid360-sim/harness/run_matrix.py "$@"
+    ;;
   test)
     shift
     exec python3 -m unittest discover -s /opt/go2-mid360-sim/tests "$@"
     ;;
   help|"")
-    echo "usage: export [ARGS] | score [ARGS] | COMMAND [ARGS]"
+    echo "usage: export [ARGS] | score [ARGS] | matrix [ARGS] | COMMAND [ARGS]"
     ;;
   *)
     exec "$@"

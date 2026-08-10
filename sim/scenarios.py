@@ -49,6 +49,40 @@ class ScriptedScenario:
             data.mocap_pos[mocap_ids[body_id]] = np.array([0.0, 0.0, -10.0])
 
 
+class LinearSensorMotion:
+    """Reusable straight sensor path for controlled moving-scene A/B tests."""
+
+    def configure_sensor_motion(self, duration, x_start=-3.0, x_end=3.0,
+                                travel_y=-3.0, speed=0.5, t_start=4.0):
+        self.sensor_x_start = x_start
+        self.sensor_x_end = x_end
+        self.sensor_travel_y = travel_y
+        self.sensor_speed = speed
+        self.sensor_t_start = t_start
+        if speed <= 0:
+            raise ValueError("sensor speed must be greater than zero")
+        self.sensor_travel_distance = abs(x_end - x_start)
+        self.sensor_t_end = t_start + self.sensor_travel_distance / speed
+        self.sensor_direction = np.sign(x_end - x_start)
+        if self.sensor_t_end > duration:
+            raise ValueError(
+                f"sensor travel finishes at t={self.sensor_t_end:.1f}s, "
+                f"after the {duration}s scenario ends")
+
+    def sensor_position(self, t: float) -> np.ndarray:
+        if t <= self.sensor_t_start:
+            x = self.sensor_x_start
+        elif t >= self.sensor_t_end:
+            x = self.sensor_x_end
+        else:
+            x = (self.sensor_x_start + self.sensor_direction *
+                 self.sensor_speed * (t - self.sensor_t_start))
+        return np.array([x, self.sensor_travel_y, self.sensor_z])
+
+    def sensor_motion_window(self):
+        return self.sensor_t_start, self.sensor_t_end
+
+
 class StationaryEmpty(ScriptedScenario):
     """Stationary sensor in an empty room for the false-positive floor."""
 
@@ -126,7 +160,7 @@ class StationaryWalker(ScriptedScenario):
         data.mocap_pos[mocap_ids["walker"]] = state.position
 
 
-class MovingEmpty(ScriptedScenario):
+class MovingEmpty(LinearSensorMotion, ScriptedScenario):
     """
     Translating sensor in an empty room for moving-viewpoint false positives.
 
@@ -141,40 +175,29 @@ class MovingEmpty(ScriptedScenario):
     def __init__(self, duration=20.0, x_start=-3.0, x_end=3.0,
                  travel_y=-3.0, speed=0.5, t_start=4.0):
         self.duration = duration
-        self.x_start = x_start
-        self.x_end = x_end
-        self.travel_y = travel_y
-        self.speed = speed
-        self.t_start = t_start
-        if speed <= 0:
-            raise ValueError("speed must be greater than zero")
-        self.travel_distance = abs(x_end - x_start)
-        self.t_end = t_start + self.travel_distance / speed
-        self.direction = np.sign(x_end - x_start)
-        if self.t_end > duration:
-            raise ValueError(
-                f"sensor travel finishes at t={self.t_end:.1f}s, after the "
-                f"{duration}s scenario ends")
-
-    def sensor_position(self, t: float) -> np.ndarray:
-        if t <= self.t_start:
-            x = self.x_start
-        elif t >= self.t_end:
-            x = self.x_end
-        else:
-            x = self.x_start + self.direction * self.speed * (t - self.t_start)
-        return np.array([x, self.travel_y, self.sensor_z])
-
-    def sensor_motion_window(self):
-        return self.t_start, self.t_end
+        self.configure_sensor_motion(
+            duration, x_start, x_end, travel_y, speed, t_start)
 
     def apply(self, data, mocap_ids: dict, t: float):
         self.apply_sensor(data, mocap_ids, t)
         self.park_inactive_objects(data, mocap_ids)
 
 
+class MovingWalker(LinearSensorMotion, StationaryWalker):
+    """Existing walker path observed from the existing moving sensor path."""
+
+    name = "moving_walker"
+
+    def __init__(self, duration=20.0):
+        # Reusing both baselines unchanged makes differences attributable to
+        # viewpoint motion rather than a second walker or sensor trajectory.
+        StationaryWalker.__init__(self, duration=duration)
+        self.configure_sensor_motion(duration)
+
+
 SCENARIOS = {
     StationaryEmpty.name: StationaryEmpty,
     StationaryWalker.name: StationaryWalker,
     MovingEmpty.name: MovingEmpty,
+    MovingWalker.name: MovingWalker,
 }

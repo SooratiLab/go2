@@ -84,7 +84,13 @@ def main():
     _, frame_stamps = load_frame_poses(session_dir / 'poses.csv')
     stamps_sorted = sorted(frame_stamps.values())
     first_frame_stamp = stamps_sorted[0] if stamps_sorted else 0.0
-    scoring_rows = align_track_times(track_rows, first_frame_stamp)
+    aligned_rows = align_track_times(track_rows, first_frame_stamp)
+    # The live response path excludes coasting predictions because no object
+    # was observed in that frame. Score accuracy on the same evidence while
+    # retaining the coast count as a tracker diagnostic.
+    scoring_rows = [
+        row for row in aligned_rows if row.get('status') != 'coasting'
+    ]
 
     gt = load_ground_truth(session_dir / 'ground_truth.csv')
     meta = load_scenario_meta(session_dir / 'scenario.json')
@@ -102,6 +108,7 @@ def main():
     metrics['scenario'] = meta.get('scenario')
     metrics['max_match_m'] = args.max_match
     metrics['track_time_origin_s'] = first_frame_stamp
+    metrics['n_coasting_track_rows'] = len(aligned_rows) - len(scoring_rows)
     metrics['acceptance'] = evaluate_acceptance(
         metrics, load_acceptance(args.acceptance))
 
@@ -111,6 +118,9 @@ def main():
     print(f"confirmed tracks: {metrics['n_confirmed_tracks']}  "
           f"false tracks: {metrics['n_false_tracks']} "
           f"(ids {metrics['false_track_ids']})")
+    print(f"observed rows: {metrics['n_track_rows']}  "
+          f"unmatched observed rows: {metrics['n_unmatched_track_rows']}  "
+          f"coasting rows excluded: {metrics['n_coasting_track_rows']}")
     for object_id, m in metrics['objects'].items():
         latency = m['first_detection_latency_s']
         rmse = m['position_rmse_m']

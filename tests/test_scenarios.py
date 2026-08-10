@@ -1,6 +1,9 @@
 import unittest
 
-from sim.scenarios import MovingEmpty, StationaryEmpty, StationaryWalker
+import numpy as np
+
+from sim.scenarios import (MovingEmpty, MovingWalker, StationaryEmpty,
+                           StationaryWalker)
 
 
 class StationaryEmptyTest(unittest.TestCase):
@@ -43,14 +46,15 @@ class MovingEmptyTest(unittest.TestCase):
 
     def test_sensor_stands_at_motion_boundaries(self):
         self.assertAlmostEqual(
-            self.scenario.x_start,
-            self.scenario.sensor_position(self.scenario.t_start)[0])
+            self.scenario.sensor_x_start,
+            self.scenario.sensor_position(self.scenario.sensor_t_start)[0])
         self.assertAlmostEqual(
-            self.scenario.x_end,
-            self.scenario.sensor_position(self.scenario.t_end)[0])
+            self.scenario.sensor_x_end,
+            self.scenario.sensor_position(self.scenario.sensor_t_end)[0])
 
     def test_sensor_advances_at_configured_speed(self):
-        position = self.scenario.sensor_position(self.scenario.t_start + 2.0)
+        position = self.scenario.sensor_position(
+            self.scenario.sensor_t_start + 2.0)
 
         self.assertAlmostEqual(-2.0, position[0])
         self.assertAlmostEqual(-3.0, position[1])
@@ -62,6 +66,29 @@ class MovingEmptyTest(unittest.TestCase):
     def test_rejects_scenario_that_ends_mid_travel(self):
         with self.assertRaises(ValueError):
             MovingEmpty(duration=10.0)
+
+
+class MovingWalkerTest(unittest.TestCase):
+    def test_reuses_stationary_walker_trajectory(self):
+        moving = MovingWalker()
+        stationary = StationaryWalker()
+        t = 8.0
+
+        np.testing.assert_allclose(
+            stationary.state('walker', t).position,
+            moving.state('walker', t).position)
+        np.testing.assert_allclose(
+            stationary.state('walker', t).velocity,
+            moving.state('walker', t).velocity)
+
+    def test_reuses_moving_empty_sensor_trajectory(self):
+        moving_walker = MovingWalker()
+        moving_empty = MovingEmpty()
+
+        for t in (0.0, 8.0, 20.0):
+            np.testing.assert_allclose(
+                moving_empty.sensor_position(t),
+                moving_walker.sensor_position(t))
 
 
 if __name__ == '__main__':

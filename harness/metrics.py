@@ -101,6 +101,9 @@ def compute_metrics(track_rows, matches, gt, motion_windows, frame_stamps):
     track_ids = sorted({row['track_id'] for row in track_rows})
     matched_ids = {row['track_id'] for row, (oid, _) in
                    zip(track_rows, matches) if oid is not None}
+    unmatched_rows = [
+        row for row, (oid, _) in zip(track_rows, matches) if oid is None
+    ]
 
     objects = {}
     for object_id, (t_start, t_end) in motion_windows.items():
@@ -150,6 +153,9 @@ def compute_metrics(track_rows, matches, gt, motion_windows, frame_stamps):
         'n_confirmed_tracks': len(track_ids),
         'false_track_ids': sorted(set(track_ids) - matched_ids),
         'n_false_tracks': len(set(track_ids) - matched_ids),
+        'unmatched_track_row_ids': sorted({
+            row['track_id'] for row in unmatched_rows}),
+        'n_unmatched_track_rows': len(unmatched_rows),
         'n_track_rows': len(track_rows),
         'objects': objects,
     }

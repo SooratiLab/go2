@@ -36,3 +36,26 @@ services:
       - ${SIM_OUTPUT_DIR:-../output/docker_run}:/output
       - ${LIDAR_WORK_PATH:-../../lidar-work-ramis}:/opt/lidar-work:ro
     profiles: ["score"]
+
+  matrix:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: go2-mid360-sim:latest
+    user: "${SIM_UID:-1000}:${SIM_GID:-1000}"
+    environment:
+      HOME: /tmp
+    command:
+      - matrix
+      - --session-root
+      - /data
+      - --output-root
+      - /output
+      - --lidar-work
+      - /opt/lidar-work
+      - --overwrite
+    volumes:
+      - ${SIM_MATRIX_SESSION_ROOT:-../data/matrix}:/data
+      - ${SIM_MATRIX_OUTPUT_ROOT:-../output/matrix}:/output
+      - ${LIDAR_WORK_PATH:-../../lidar-work-ramis}:/opt/lidar-work:ro
+    profiles: ["matrix"]
