@@ -41,13 +41,13 @@ visible capsule surface is expected to differ from its centre-line ground
 truth.
 
 The four-scene matrix combines stationary/moving sensors with empty/walker
-scenes. Both stationary cases pass. `moving_empty` currently fails with two
-tracks on floor-level static returns. `moving_walker` finds one walker ID but
-fails latency, observed-frame coverage and speed accuracy; one floor false
-positive is later re-identified as that walker ID. These are recorded
-perception limitations, not passing baselines. Perfect registration does not
-by itself prevent sparse non-repetitive scans and a changing viewpoint from
-creating clustered change candidates.
+scenes. Both stationary cases pass. After `lidar-work-ramis` added a 0.01 m
+minimum cluster-height gate, `moving_empty` also passes with no tracks and the
+floor false positive no longer contaminates `moving_walker`. The latter still
+fails latency and observed-frame coverage: one walker ID is confirmed after
+3.9 s and observed in 3/7 moving frames. Perfect registration does not by
+itself prevent sparse non-repetitive scans and a changing viewpoint from
+reducing genuine-object coverage.
 
 ## Local workflow
 
@@ -66,7 +66,7 @@ uv run python harness/score_session.py data/stationary_walker \
 
 uv run python -m unittest discover -s tests
 
-# Run all four scenarios. This currently returns 1 because moving cases fail.
+# Run all four scenarios. This currently returns 1 because moving_walker fails.
 uv run python harness/run_matrix.py --overwrite
 
 # Preserve the same failed checks but return 0 while collecting a baseline.
@@ -98,7 +98,7 @@ cd docker
 docker compose --profile export up --build
 docker compose --profile score up
 
-# Strict four-scene run; currently exits non-zero on the two moving cases.
+# Strict four-scene run; currently exits non-zero on moving_walker.
 docker compose --profile matrix up --build
 ```
 
