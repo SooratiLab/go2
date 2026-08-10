@@ -5,6 +5,13 @@ track log, instead of merging raw point clouds. This is Phase 3
 (multi-dog map/track merging) -- previously just planning notes, this is
 the first working code for it.
 
+Live two-dog validation is deferred for the remainder of the internship because
+Dog 1 is not consistently available for a controlled experiment. The offline
+fusion result and replayable network core remain useful handover artifacts for
+future users with scheduled access to both robots. Current correctness work
+should use recorded data and simulation rather than treating physical access as
+a prerequisite.
+
 ## Why track-level, not point-cloud-level
 
 Kei's handover (`kei-stuff/lidar-perception/Multi-LiDAR Sensing.pdf`)
@@ -34,7 +41,7 @@ replay_shared_tracks.py       feeds offline track CSVs through the live core
 tests/             unit tests against synthetic observations
 ```
 
-## Live two-dog proof of concept
+## Two-dog network proof of concept
 
 The live path is intentionally separate from the offline calibration above:
 

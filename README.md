@@ -28,13 +28,19 @@ This repo continues that work in two directions:
    ROS 2 node**, so it can eventually run on the Jetson in the field
    instead of after a bag gets shipped to a laptop.
 
-No Go2, Jetson, or Mid-360 has been reachable yet during this work --
-everything below has been verified either on x86_64 as a stand-in for the
-Jetson's aarch64, or against Kei's recorded bags standing in for a live
-sensor. Both Jetsons are currently being reflashed to JetPack 6 (Ubuntu
-22.04), which will put them on native ROS 2 Humble rather than the
-Foxy+container fallback this repo's Docker work was hedging against -- see
-each subdirectory's README for exactly what has and hasn't been tested.
+Dog 2 now provides the first live Jetson and Mid-360 result. On 6 August 2026
+the ARM64 Humble image ran the driver, FastLIO, perception, response, and
+disabled actuation adapter against the attached sensor. CycloneDDS held raw
+LiDAR near 10 Hz, IMU at 200 Hz, registered cloud and odometry near 10 Hz, and
+perception near 1 Hz with zero service restarts. A paired stationary-walker
+capture exercised the complete dry-run response path and sent no commands.
+Most detection tuning and the two-dog work still use Kei's recorded bags, so
+the documentation distinguishes live hardware results from replay, simulation,
+and implementation-only paths. Dog 1 is not consistently available during the
+remaining internship, which makes a controlled live two-dog campaign
+impractical. Repeatable MuJoCo and Gazebo scenarios are therefore the main path
+for correctness work; Dog 2 is reserved for bounded single-robot checks and a
+carefully gated JetPack 6 pilot.
 
 ## What's here
 
@@ -65,9 +71,10 @@ each subdirectory's README for exactly what has and hasn't been tested.
   baseline still survive. An overlapping-frame architecture was
   investigated as a latency improvement and rejected with data, and a
   stage-by-stage performance profile found no library swap currently
-  justified. Single-LiDAR live hardware validation remains the priority;
-  the multi-dog code below deliberately builds on this output rather than
-  bypassing its remaining physical tests. See `perception/README.md`
+  justified. Repeatable simulation and replay are now the priority for
+  correctness and regression work. Dog 2 remains available for bounded
+  single-LiDAR checks, but live two-dog validation is deferred because Dog 1
+  cannot be scheduled consistently. See `perception/README.md`
   for the full writeup, including what's confirmed vs still open -- most
   notably, this is all validated against recorded bags standing in for a
   live sensor, not an actual moving dog yet.
@@ -122,6 +129,30 @@ each subdirectory's README for exactly what has and hasn't been tested.
   correctly-uncorresponded single-dog tracks. See `merge/README.md` for
   the full result and honest caveats -- one validated session is a real
   result, not a systematic one.
+- **[`../presentation-reports/`](../presentation-reports)** -- workspace-level,
+  Overleaf-compatible Beamer supervisor presentation, technical handover and
+  speaker notes spanning all five internship repositories. The documents
+  separate live hardware, recorded-data replay, simulation, and
+  implementation-only evidence so open physical validation is not presented
+  as complete.
+
+## Related repositories
+
+The work is split into small repositories so each part can be reused without
+pulling in the entire experimental stack:
+
+| Repository | Role | When to use it |
+|---|---|---|
+| [`go2-mid360-sim`](../go2-mid360-sim) | MuJoCo Mid-360 testbed with exact object ground truth | Primary route for repeatable perception correctness tests and scenario sweeps |
+| [`go2-ros2-gazebo-docker`](../go2-ros2-gazebo-docker) | Gazebo/ROS 2 integration environment | Exercise robot motion, topics, TF, SLAM and Nav2 without occupying a dog |
+| [`go2-provisioning`](../go2-provisioning) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
+| [`go2-control-humble`](../go2-control-humble) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
+
+The two simulators are complementary. MuJoCo gives controlled LiDAR scenes and
+ground truth for algorithm scoring, while Gazebo exercises the wider ROS and
+navigation system. Provisioning owns machine state and recovery; control owns
+the final robot-facing safety boundary. Neither support repository is required
+for offline evaluation.
 
 ## Usage
 
@@ -227,7 +258,8 @@ replay up` produces FastLIO output (`ros2 topic hz /cloud_registered`
 from the host) but the `perception` container logs nothing on some other
 machine, that's a sign this is machine/environment-dependent, not
 necessarily a code issue -- see `evaluation/README.md`'s "Why this runs
-offline, not over a live bag replay" section for the full history. No
-LiDAR or Jetson has been reachable yet either way, so this whole path is
-itself only validated against replayed bags -- see `docker/README.md`
-and `perception/README.md` for exactly what's confirmed vs still open.
+offline, not over a live bag replay" section for the full history. The same
+image and CycloneDDS path have since run against Dog 2's live Mid-360; the
+recorded sessions remain the basis of the multi-scene tracking comparisons.
+See `docker/README.md` and `perception/README.md` for exactly what is
+live-verified and what still needs a moving-dog test.

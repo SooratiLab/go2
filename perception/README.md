@@ -120,16 +120,16 @@ actuation has not been run.
 
 ## Why this exists
 
-The eventual goal is a pipeline that runs live on the Jetson rather than
+The goal is a pipeline that runs live on the Jetson rather than
 "record bag -> ship to laptop -> replay through FastLIO -> run Python
-pipeline" after the fact. Building that against a live Mid-360 isn't
-possible yet (no LiDAR/Jetson reachable so far), so this runs the same
-live-subscription code against a **replayed rosbag standing in for a live
-sensor** instead. `ros2 bag play` publishes at real time by default, so
-from this node's point of view a replayed bag looks the same as a live
-sensor feed -- the only difference is where the messages originate. This is
-a genuine step towards running on the Jetson, not a simulation of one; the
-same script runs unmodified once a live sensor is available.
+pipeline" after the fact. The same subscription code can run against a
+**replayed rosbag standing in for a live sensor** because `ros2 bag play`
+publishes at real time by default. It has also run against Dog 2's attached
+Mid-360 in a stationary walker test, exercising the driver, FastLIO,
+perception, response and disabled adapter without service restarts or robot
+commands. Replay and simulation remain the preferred repeatable test paths;
+Dog 2 hardware checks are selective, and live two-dog work is deferred while
+Dog 1 cannot be scheduled consistently.
 
 ## Tracking
 
@@ -902,10 +902,10 @@ run):
 
 **Not yet done:**
 
-- No live sensor tested -- only replayed bags standing in for one. The node
-  itself doesn't know or care which it's talking to, but "the same code
-  should work" and "confirmed working against a live sensor" are different
-  claims -- don't conflate them in future notes.
+- The live stationary Dog 2 test confirms transport and end-to-end execution,
+  not accuracy on a moving robot. Moving-sensor accuracy and tuning should be
+  established first with repeatable simulated ground truth, then checked in a
+  bounded Dog 2 experiment when access permits.
 - The moving-sensor false-positive rate is substantially reduced by the
   visibility gate (see "Validating the visibility gate against the
   moving-sensor problem" above) but not proven eliminated -- no session
@@ -913,7 +913,7 @@ run):
   tracks look like plausible walking-pace detections" is the strongest
   claim actually supported so far, not "every remaining track is
   confirmed real."
-- No parameter re-tuning against a live sensor yet. The detection-side
+- No systematic parameter re-tuning against live moving-sensor data yet. The detection-side
   parameter defaults are carried over from `track_motion.py`'s offline
   FastLIO-tuned values; the Kalman noise, `min_hits`, `max_missed_seconds`,
   `max_sensor_range`, `range_image_*`, and `reid_*` parameters are new and
