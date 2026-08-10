@@ -22,8 +22,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from metrics import (associate_rows, compute_metrics, load_ground_truth,
-                     load_scenario_meta)
+from acceptance import (DEFAULT_ACCEPTANCE_PATH, evaluate_acceptance,
+                        load_acceptance)
+from metrics import (align_track_times, associate_rows, compute_metrics,
+                     load_ground_truth, load_scenario_meta)
 
 
 def find_lidar_work(explicit):
@@ -56,6 +58,12 @@ def main():
     parser.add_argument(
         '--out', default=None,
         help='write metrics JSON here as well as printing a summary')
+    parser.add_argument(
+        '--acceptance', default=str(DEFAULT_ACCEPTANCE_PATH),
+        help='scenario acceptance JSON (default: harness/acceptance.json)')
+    parser.add_argument(
+        '--no-enforce-acceptance', action='store_true',
+        help='report failed acceptance checks without returning a failure')
     args = parser.parse_args()
 
     session_dir = Path(args.session_dir)
@@ -73,15 +81,17 @@ def main():
     pipeline_seconds = time.perf_counter() - t0
     n_frames = len(frame_summaries)
 
-    gt = load_ground_truth(session_dir / 'ground_truth.csv')
-    meta = load_scenario_meta(session_dir / 'scenario.json')
-    matches = associate_rows(track_rows, gt, args.max_match)
-
     _, frame_stamps = load_frame_poses(session_dir / 'poses.csv')
     stamps_sorted = sorted(frame_stamps.values())
+    first_frame_stamp = stamps_sorted[0] if stamps_sorted else 0.0
+    scoring_rows = align_track_times(track_rows, first_frame_stamp)
+
+    gt = load_ground_truth(session_dir / 'ground_truth.csv')
+    meta = load_scenario_meta(session_dir / 'scenario.json')
+    matches = associate_rows(scoring_rows, gt, args.max_match)
 
     metrics = compute_metrics(
-        track_rows, matches, gt,
+        scoring_rows, matches, gt,
         {oid: tuple(w) for oid, w in meta['motion_windows'].items()},
         stamps_sorted)
     metrics['pipeline_wall_time_s'] = pipeline_seconds
@@ -91,6 +101,9 @@ def main():
     metrics['session'] = str(session_dir)
     metrics['scenario'] = meta.get('scenario')
     metrics['max_match_m'] = args.max_match
+    metrics['track_time_origin_s'] = first_frame_stamp
+    metrics['acceptance'] = evaluate_acceptance(
+        metrics, load_acceptance(args.acceptance))
 
     print(f"scenario={metrics['scenario']}  frames={n_frames}  "
           f"pipeline={pipeline_seconds * 1000.0:.0f} ms total "
@@ -110,12 +123,27 @@ def main():
               f"speed_mae="
               f"{'n/a' if speed_mae is None else format(speed_mae, '.3f') + 'm/s'}")
 
+    acceptance = metrics['acceptance']
+    print(f"acceptance: {acceptance['status']}")
+    for check in acceptance['checks']:
+        if not check['passed']:
+            bounds = []
+            if 'min' in check:
+                bounds.append(f">={check['min']}")
+            if 'max' in check:
+                bounds.append(f"<={check['max']}")
+            print(f"  FAIL {check['metric']}: {check['value']} "
+                  f"(expected {' and '.join(bounds)})")
+
     if args.out:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, 'w') as f:
             json.dump(metrics, f, indent=2)
         print(f"metrics written to {out_path}")
+
+    if acceptance['passed'] is False and not args.no_enforce_acceptance:
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

@@ -33,10 +33,19 @@ stands, walks across a bounded room at 1.2 m/s, then stands again. The default
 20-second run produces 200 scans at 10 Hz and accumulates them into twenty
 one-second frames.
 
-The first local CPU run found one confirmed track with no false tracks, full
-7/7 moving-frame coverage, one track ID, 1.0 s detection latency, 0.665 m
-planar position RMSE, and 0.073 m/s speed MAE. The centroid of the visible
-capsule surface is expected to differ from its centre-line ground truth.
+The current local CPU baseline finds one confirmed track with no false tracks,
+6/7 moving-frame coverage, one track ID, 1.9 s detection latency, 0.429 m
+planar position RMSE, and 0.048 m/s speed MAE. The latency includes the
+one-second accumulation window and two-hit confirmation. The centroid of the
+visible capsule surface is expected to differ from its centre-line ground
+truth.
+
+The scenario matrix also includes stationary and moving empty-room checks.
+`stationary_empty` passes with no confirmed tracks. `moving_empty` currently
+fails its zero-false-track gate with two tracks on floor-level static returns.
+This is a recorded perception limitation, not a passing baseline: perfect
+registration does not by itself prevent sparse non-repetitive scans and a
+changing viewpoint from creating clustered change candidates.
 
 ## Local workflow
 
@@ -55,6 +64,12 @@ uv run python harness/score_session.py data/stationary_walker \
 
 uv run python -m unittest discover -s tests
 ```
+
+Choose `stationary_empty`, `stationary_walker`, or `moving_empty` with
+`--scenario`. Scoring evaluates `harness/acceptance.json`, includes every
+check in `metrics.json`, and exits non-zero when a reviewed correctness gate
+fails. Use `--no-enforce-acceptance` to retain metrics from a known failing or
+experimental run without hiding its failed status.
 
 An existing export is not replaced implicitly. Pass `--overwrite` when the
 generated PCD, pose, ground-truth, and scenario files in that session should be
@@ -102,14 +117,12 @@ two add the information needed for automatic accuracy scoring.
 
 ## Planned increments
 
-The next increment expands the scenario matrix beyond the stationary walker:
-empty-room false-positive checks, moving-sensor scenes, crossing trajectories,
-stop-and-go motion and bounded occlusion. Each case should carry explicit
-accuracy and identity-continuity acceptance criteria. After that, the simulator
-will publish perfectly registered `/cloud_registered` and `/Odometry` messages
-so the live ROS perception node can run unchanged. A later increment will
-synthesize raw Livox and IMU messages and put FastLIO in the loop. Actuation is
-outside this repository's scope.
+The next scenario work adds crossing trajectories with one-to-one association
+and ID-switch scoring, followed by stop-and-go motion and bounded occlusion.
+After that, the simulator will publish perfectly registered
+`/cloud_registered` and `/Odometry` messages so the live ROS perception node
+can run unchanged. A later increment will synthesize raw Livox and IMU messages
+and put FastLIO in the loop. Actuation is outside this repository's scope.
 
 MuJoCo is Apache-2.0 licensed. MuJoCo-LiDAR is MIT licensed and provides the
 Mid-360 scan generator used here.

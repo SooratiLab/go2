@@ -1,6 +1,15 @@
 import unittest
 
-from sim.scenarios import StationaryWalker
+from sim.scenarios import MovingEmpty, StationaryEmpty, StationaryWalker
+
+
+class StationaryEmptyTest(unittest.TestCase):
+    def test_has_no_ground_truth_objects(self):
+        scenario = StationaryEmpty()
+
+        self.assertEqual((), scenario.object_ids)
+        self.assertEqual(('lidar_mount', 'walker'), scenario.mocap_body_ids)
+        self.assertAlmostEqual(0.0, scenario.sensor_position(10.0)[0])
 
 
 class StationaryWalkerTest(unittest.TestCase):
@@ -26,6 +35,33 @@ class StationaryWalkerTest(unittest.TestCase):
     def test_rejects_scenario_that_ends_mid_walk(self):
         with self.assertRaises(ValueError):
             StationaryWalker(duration=10.0)
+
+
+class MovingEmptyTest(unittest.TestCase):
+    def setUp(self):
+        self.scenario = MovingEmpty()
+
+    def test_sensor_stands_at_motion_boundaries(self):
+        self.assertAlmostEqual(
+            self.scenario.x_start,
+            self.scenario.sensor_position(self.scenario.t_start)[0])
+        self.assertAlmostEqual(
+            self.scenario.x_end,
+            self.scenario.sensor_position(self.scenario.t_end)[0])
+
+    def test_sensor_advances_at_configured_speed(self):
+        position = self.scenario.sensor_position(self.scenario.t_start + 2.0)
+
+        self.assertAlmostEqual(-2.0, position[0])
+        self.assertAlmostEqual(-3.0, position[1])
+
+    def test_rejects_non_positive_speed(self):
+        with self.assertRaises(ValueError):
+            MovingEmpty(speed=0.0)
+
+    def test_rejects_scenario_that_ends_mid_travel(self):
+        with self.assertRaises(ValueError):
+            MovingEmpty(duration=10.0)
 
 
 if __name__ == '__main__':

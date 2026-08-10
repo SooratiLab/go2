@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from harness.metrics import associate_rows, compute_metrics
+from harness.metrics import align_track_times, associate_rows, compute_metrics
 
 
 class MetricsTest(unittest.TestCase):
@@ -27,6 +27,14 @@ class MetricsTest(unittest.TestCase):
 
         self.assertEqual('walker', matches[0][0])
         self.assertIsNone(matches[1][0])
+
+    def test_track_times_are_aligned_to_absolute_session_time(self):
+        rows = [{'time_s': 2.0, 'track_id': 4}]
+
+        aligned = align_track_times(rows, first_frame_stamp=0.9)
+
+        self.assertAlmostEqual(2.9, aligned[0]['time_s'])
+        self.assertAlmostEqual(2.0, rows[0]['time_s'])
 
     def test_metrics_count_empty_frames_and_false_tracks(self):
         rows = [

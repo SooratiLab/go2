@@ -53,15 +53,16 @@ def run_export(args):
     scenario = scenario_cls(duration=args.duration)
 
     # Resolve mocap body ids once -- data.mocap_pos is indexed by mocap id,
-    # not body id, and the scenario only knows object names.
+    # not body id. The lidar mount is included so stationary and moving
+    # scenarios use the same exact pose-writing path.
     mocap_ids = {}
-    for object_id in scenario.object_ids:
-        mocapid = model.body(object_id).mocapid[0]
+    for body_id in scenario.mocap_body_ids:
+        mocapid = model.body(body_id).mocapid[0]
         if mocapid < 0:
             raise RuntimeError(
-                f"scene has no mocap body named {object_id!r} for scenario "
+                f"scene has no mocap body named {body_id!r} for scenario "
                 f"{args.scenario!r}")
-        mocap_ids[object_id] = mocapid
+        mocap_ids[body_id] = mocapid
 
     lidar = MjLidarWrapper(model, args.site, backend=args.backend,
                            cutoff_dist=args.cutoff)
@@ -149,6 +150,9 @@ def run_export(args):
             oid: list(scenario.motion_window(oid))
             for oid in scenario.object_ids
         },
+        'sensor_motion_window': (
+            list(scenario.sensor_motion_window())
+            if hasattr(scenario, 'sensor_motion_window') else None),
     })
 
     elapsed = time.perf_counter() - t0

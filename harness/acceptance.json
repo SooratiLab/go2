@@ -1,0 +1,28 @@
+{
+  "stationary_empty": {
+    "metrics": {
+      "n_confirmed_tracks": {"max": 0},
+      "n_false_tracks": {"max": 0}
+    }
+  },
+  "stationary_walker": {
+    "metrics": {
+      "n_false_tracks": {"max": 0}
+    },
+    "objects": {
+      "walker": {
+        "first_detection_latency_s": {"max": 2.0},
+        "frame_coverage": {"min": 0.85},
+        "fragmentation_track_ids": {"max": 1},
+        "position_rmse_m": {"max": 0.8},
+        "speed_mae_m_s": {"max": 0.2}
+      }
+    }
+  },
+  "moving_empty": {
+    "metrics": {
+      "n_confirmed_tracks": {"max": 0},
+      "n_false_tracks": {"max": 0}
+    }
+  }
+}

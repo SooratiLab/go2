@@ -21,7 +21,49 @@ class ObjectState:
     moving: bool
 
 
-class StationaryWalker:
+class ScriptedScenario:
+    """Common sensor trajectory boundary for every scripted scene."""
+
+    object_ids = ()
+    inactive_object_ids = ()
+    sensor_body_id = "lidar_mount"
+    sensor_z = 0.5
+
+    @property
+    def mocap_body_ids(self):
+        return (self.sensor_body_id,) + tuple(
+            self.object_ids) + tuple(self.inactive_object_ids)
+
+    def sensor_position(self, t: float) -> np.ndarray:
+        """Exact lidar position in metres in the MuJoCo world frame."""
+        return np.array([0.0, 0.0, self.sensor_z])
+
+    def apply_sensor(self, data, mocap_ids: dict, t: float):
+        data.mocap_pos[mocap_ids[self.sensor_body_id]] = self.sensor_position(t)
+
+    def park_inactive_objects(self, data, mocap_ids: dict):
+        # Empty scenarios share the MJCF with walker scenarios. Parking unused
+        # mocap geoms below the floor keeps them out of ray traces without
+        # maintaining nearly identical scene files.
+        for body_id in self.inactive_object_ids:
+            data.mocap_pos[mocap_ids[body_id]] = np.array([0.0, 0.0, -10.0])
+
+
+class StationaryEmpty(ScriptedScenario):
+    """Stationary sensor in an empty room for the false-positive floor."""
+
+    name = "stationary_empty"
+    inactive_object_ids = ("walker",)
+
+    def __init__(self, duration=20.0):
+        self.duration = duration
+
+    def apply(self, data, mocap_ids: dict, t: float):
+        self.apply_sensor(data, mocap_ids, t)
+        self.park_inactive_objects(data, mocap_ids)
+
+
+class StationaryWalker(ScriptedScenario):
     """
     Stationary sensor, one person who stands, walks a straight line, then
     stands again -- the sim analogue of the soton_indoor reference session
@@ -79,10 +121,60 @@ class StationaryWalker:
 
     def apply(self, data, mocap_ids: dict, t: float):
         """Set mocap body positions in the MuJoCo data for time t."""
+        self.apply_sensor(data, mocap_ids, t)
         state = self.state("walker", t)
         data.mocap_pos[mocap_ids["walker"]] = state.position
 
 
+class MovingEmpty(ScriptedScenario):
+    """
+    Translating sensor in an empty room for moving-viewpoint false positives.
+
+    The lidar stands briefly, travels parallel to the south wall, then stands
+    again. Boxes remain in the room so translation reveals and hides static
+    surfaces, exercising the visibility gate without registration error.
+    """
+
+    name = "moving_empty"
+    inactive_object_ids = ("walker",)
+
+    def __init__(self, duration=20.0, x_start=-3.0, x_end=3.0,
+                 travel_y=-3.0, speed=0.5, t_start=4.0):
+        self.duration = duration
+        self.x_start = x_start
+        self.x_end = x_end
+        self.travel_y = travel_y
+        self.speed = speed
+        self.t_start = t_start
+        if speed <= 0:
+            raise ValueError("speed must be greater than zero")
+        self.travel_distance = abs(x_end - x_start)
+        self.t_end = t_start + self.travel_distance / speed
+        self.direction = np.sign(x_end - x_start)
+        if self.t_end > duration:
+            raise ValueError(
+                f"sensor travel finishes at t={self.t_end:.1f}s, after the "
+                f"{duration}s scenario ends")
+
+    def sensor_position(self, t: float) -> np.ndarray:
+        if t <= self.t_start:
+            x = self.x_start
+        elif t >= self.t_end:
+            x = self.x_end
+        else:
+            x = self.x_start + self.direction * self.speed * (t - self.t_start)
+        return np.array([x, self.travel_y, self.sensor_z])
+
+    def sensor_motion_window(self):
+        return self.t_start, self.t_end
+
+    def apply(self, data, mocap_ids: dict, t: float):
+        self.apply_sensor(data, mocap_ids, t)
+        self.park_inactive_objects(data, mocap_ids)
+
+
 SCENARIOS = {
+    StationaryEmpty.name: StationaryEmpty,
     StationaryWalker.name: StationaryWalker,
+    MovingEmpty.name: MovingEmpty,
 }

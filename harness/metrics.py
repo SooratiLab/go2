@@ -51,6 +51,21 @@ def gt_state_at(gt, object_id, t):
     return x, y, speed
 
 
+def align_track_times(track_rows, first_frame_stamp):
+    """
+    Copy pipeline rows onto the session's absolute timestamp axis.
+
+    lidar-work reports ``time_s`` relative to its first accumulated frame,
+    while poses.csv and simulated ground truth start at the first raw scan.
+    Adding the first frame stamp prevents a one-frame time offset in latency
+    and trajectory errors.
+    """
+    return [
+        {**row, 'time_s': row['time_s'] + first_frame_stamp}
+        for row in track_rows
+    ]
+
+
 def associate_rows(track_rows, gt, max_match):
     """
     Match each confirmed track row to the nearest ground-truth object at
