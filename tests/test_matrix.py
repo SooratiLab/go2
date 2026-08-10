@@ -1,6 +1,10 @@
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
 
-from harness.run_matrix import summarize_metrics
+from harness.run_matrix import (build_export_command, build_parser,
+                                build_score_command, summarize_metrics)
 
 
 class MatrixSummaryTest(unittest.TestCase):
@@ -33,6 +37,47 @@ class MatrixSummaryTest(unittest.TestCase):
             'frames_in_window', summary['objects']['walker'])
         self.assertAlmostEqual(
             0.4, summary['objects']['walker']['position_rmse_m'])
+
+
+class MatrixDensityArgumentsTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path('/tmp/go2-mid360-sim-test')
+
+    def test_defaults_preserve_established_density(self):
+        args = build_parser(self.repo).parse_args([])
+
+        self.assertEqual(4, args.ray_stride)
+        self.assertAlmostEqual(0.05, args.voxel_size)
+
+    def test_density_overrides_are_parsed(self):
+        args = build_parser(self.repo).parse_args([
+            '--ray-stride', '2', '--voxel-size', '0.03'])
+
+        self.assertEqual(2, args.ray_stride)
+        self.assertAlmostEqual(0.03, args.voxel_size)
+
+    def test_nonpositive_density_is_rejected(self):
+        parser = build_parser(self.repo)
+
+        # argparse normally prints expected validation failures to stderr;
+        # suppress that noise so the suite remains useful in CI logs.
+        with redirect_stderr(StringIO()):
+            with self.assertRaises(SystemExit):
+                parser.parse_args(['--ray-stride', '0'])
+            with self.assertRaises(SystemExit):
+                parser.parse_args(['--voxel-size', '-0.01'])
+
+    def test_commands_forward_density_without_changing_other_contracts(self):
+        export = build_export_command(
+            self.repo, 'moving_walker', Path('/tmp/session'), 2, True)
+        score = build_score_command(
+            self.repo, Path('/tmp/session'), Path('/tmp/lidar-work'),
+            Path('/tmp/metrics.json'), 0.03)
+
+        self.assertEqual('2', export[export.index('--ray-stride') + 1])
+        self.assertIn('--overwrite', export)
+        self.assertEqual('0.03', score[score.index('--voxel-size') + 1])
+        self.assertIn('--no-enforce-acceptance', score)
 
 
 if __name__ == '__main__':

@@ -12,7 +12,8 @@ computed from a recorded bag alone.
 
 Usage:
   python3 score_session.py SESSION_DIR [--lidar-work PATH]
-                           [--max-match 1.0] [--out metrics.json]
+                           [--max-match 1.0] [--voxel-size 0.05]
+                           [--out metrics.json]
 """
 import argparse
 import json
@@ -26,6 +27,13 @@ from acceptance import (DEFAULT_ACCEPTANCE_PATH, evaluate_acceptance,
                         load_acceptance)
 from metrics import (align_track_times, associate_rows, compute_metrics,
                      load_ground_truth, load_scenario_meta)
+
+
+def positive_float(value):
+    parsed = float(value)
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError('must be greater than zero')
+    return parsed
 
 
 def find_lidar_work(explicit):
@@ -56,6 +64,9 @@ def main():
         help='planar distance gate (m) for associating a track row to a '
              'ground-truth object (default 1.0)')
     parser.add_argument(
+        '--voxel-size', type=positive_float, default=0.05,
+        help='perception voxel size in metres (default 0.05)')
+    parser.add_argument(
         '--out', default=None,
         help='write metrics JSON here as well as printing a summary')
     parser.add_argument(
@@ -76,8 +87,8 @@ def main():
                                   run_pipeline)
 
     t0 = time.perf_counter()
-    track_rows, frame_summaries = run_pipeline(
-        session_dir, PipelineParams())
+    pipeline_params = PipelineParams(voxel_size=args.voxel_size)
+    track_rows, frame_summaries = run_pipeline(session_dir, pipeline_params)
     pipeline_seconds = time.perf_counter() - t0
     n_frames = len(frame_summaries)
 
@@ -107,6 +118,9 @@ def main():
     metrics['session'] = str(session_dir)
     metrics['scenario'] = meta.get('scenario')
     metrics['max_match_m'] = args.max_match
+    metrics['pipeline_parameters'] = {
+        'voxel_size_m': pipeline_params.voxel_size,
+    }
     metrics['track_time_origin_s'] = first_frame_stamp
     metrics['n_coasting_track_rows'] = len(aligned_rows) - len(scoring_rows)
     metrics['acceptance'] = evaluate_acceptance(

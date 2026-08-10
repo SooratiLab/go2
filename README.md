@@ -71,6 +71,13 @@ uv run python harness/run_matrix.py --overwrite
 
 # Preserve the same failed checks but return 0 while collecting a baseline.
 uv run python harness/run_matrix.py --overwrite --no-enforce-acceptance
+
+# Run one density configuration without changing the established defaults.
+uv run python harness/run_matrix.py \
+    --session-root data/density_sweep/stride_2_voxel_003 \
+    --output-root output/density_sweep/stride_2_voxel_003 \
+    --ray-stride 2 --voxel-size 0.03 \
+    --overwrite --no-enforce-acceptance
 ```
 
 Choose `stationary_empty`, `stationary_walker`, `moving_empty`, or
@@ -80,6 +87,31 @@ non-zero when a reviewed correctness gate fails. Accuracy and coverage use
 real observations; Kalman-only coasting rows are reported separately. Use
 `--no-enforce-acceptance` to retain metrics from a known failing or
 experimental run without hiding its failed status.
+
+The matrix defaults to ray stride 4 and 0.05 m perception voxels. Density
+experiments use `--ray-stride` and `--voxel-size`; both values are written to
+`matrix_summary.json`, and the voxel size is also written to each detailed
+metrics file. Use separate session and output roots for every combination so
+generated clouds from different ray strides cannot be mixed accidentally.
+
+The initial density sweep kept all three passing scenarios unchanged but did
+not make `moving_walker` pass:
+
+| Ray stride | Rays/scan | Voxel | Walker coverage | Position RMSE | Speed MAE | Pipeline time |
+|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 6,000 | 0.05 m | 3/7 | 0.420 m | 0.154 m/s | 49 ms/frame |
+| 4 | 6,000 | 0.03 m | 3/7 | 0.422 m | 0.171 m/s | 62 ms/frame |
+| 2 | 12,000 | 0.05 m | 4/7 | 0.454 m | 0.179 m/s | 84 ms/frame |
+| 2 | 12,000 | 0.03 m | 4/7 | 0.455 m | 0.187 m/s | 110 ms/frame |
+| 1 | 24,000 | 0.05 m | 4/7 | 0.442 m | 0.201 m/s | 132 ms/frame |
+| 1 | 24,000 | 0.03 m | 4/7 | 0.444 m | 0.214 m/s | 177 ms/frame |
+
+Every moving-empty run retained zero tracks and every walker run retained one
+ID, but detection latency stayed at 3.9 s. Extra raw samples therefore provide
+only one additional covered frame and worsen the accuracy/cost tradeoff in
+this setup. Ray stride 4 and 0.05 m voxels remain the baseline; the next
+detector experiment should improve surface discrimination rather than rely on
+density alone.
 
 An existing export is not replaced implicitly. Pass `--overwrite` when the
 generated PCD, pose, ground-truth, and scenario files in that session should be
