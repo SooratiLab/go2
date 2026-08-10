@@ -12,6 +12,20 @@ Mid-360, recorded bag, or hand-labelled experiment. It does not yet validate
 FastLIO, ROS transport, registration jitter, reflectivity, sensor noise, or
 robot actuation.
 
+## Role in the wider project
+
+This is the primary correctness environment while access to the physical dogs
+is intermittent. It can reproduce a scenario exactly, vary one condition at a
+time and score detections against exact trajectories. Results can then be
+checked selectively on Dog 2 without making scarce hardware time the main test
+loop. Live two-dog experiments are deferred because Dog 1 cannot currently be
+scheduled consistently.
+
+The sibling [`go2-ros2-gazebo-docker`](../go2-ros2-gazebo-docker) project has a
+different role: it checks ROS 2, TF, locomotion, SLAM and Nav2 integration.
+This repository remains focused on Mid-360 perception accuracy and controlled
+ground truth.
+
 ## Verified baseline
 
 The `stationary_walker` scenario contains a static sensor and one capsule that
@@ -88,10 +102,14 @@ two add the information needed for automatic accuracy scoring.
 
 ## Planned increments
 
-The next increment will publish perfectly registered `/cloud_registered` and
-`/Odometry` messages so the live ROS perception node can run unchanged. A
-later increment will synthesize raw Livox and IMU messages and put FastLIO in
-the loop. Actuation is outside this repository's scope.
+The next increment expands the scenario matrix beyond the stationary walker:
+empty-room false-positive checks, moving-sensor scenes, crossing trajectories,
+stop-and-go motion and bounded occlusion. Each case should carry explicit
+accuracy and identity-continuity acceptance criteria. After that, the simulator
+will publish perfectly registered `/cloud_registered` and `/Odometry` messages
+so the live ROS perception node can run unchanged. A later increment will
+synthesize raw Livox and IMU messages and put FastLIO in the loop. Actuation is
+outside this repository's scope.
 
 MuJoCo is Apache-2.0 licensed. MuJoCo-LiDAR is MIT licensed and provides the
 Mid-360 scan generator used here.
