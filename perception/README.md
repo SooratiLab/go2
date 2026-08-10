@@ -332,6 +332,53 @@ comparison this was validated with.
 points per session and changed no confirmed track count. It remains
 experimental and disabled because current data provides no benefit.
 
+## Minimum cluster height for planar sampling artifacts
+
+The exact-ground-truth MuJoCo matrix exposed a failure the recorded bags could
+not label reliably. With a translating sensor and no moving object, the
+established detector confirmed two tracks on static floor returns. Every false
+cluster had exactly zero gravity-axis extent, while the simulated walker
+clusters spanned roughly 1.1-1.6 m vertically.
+
+`min_cluster_height` applies a cluster-shape gate after DBSCAN and before
+tracking. Its default is deliberately only 0.01 m. This is not a fixed
+world-height crop: FastLIO's registered frame is gravity aligned, so vertical
+extent remains meaningful when the dog starts at a different height or
+pitches. The small threshold rejects exactly planar scan-pattern artifacts
+without claiming to model the ground surface.
+
+On the four fixed simulation scenes, enabling 0.01 m changed the results as
+follows:
+
+| scenario | before | with minimum height |
+|---|---|---|
+| stationary empty | 0 tracks | unchanged |
+| stationary walker | 1 track, 6/7 coverage | unchanged |
+| moving empty | 2 false tracks | 0 tracks |
+| moving walker | floor track re-identified as walker, 0.416 m/s speed MAE | no unmatched floor observation, 0.154 m/s speed MAE |
+
+The moving-walker case still misses its latency and coverage targets: genuine
+confirmed observations begin at 3.9 s and cover 3/7 moving frames. Removing
+the false track makes that limitation visible instead of letting
+re-identification turn a floor artifact into an apparently early walker.
+
+Replay checks at 0.01 m preserved the exact confirmed-ID and observed-row
+counts on `walk_test`, both fallback exports, and `soton_indoor`; both known
+`soton_indoor` trajectories retained all eleven observed rows. Larger values
+were rejected: 0.03 m already changed the moving replay, and 0.05 m removed
+measurements from a known trajectory. A five-scan non-overlapping experiment
+improved moving-walker latency and position error but fragmented the person
+into two IDs. Expanding visibility into adjacent range-image bins produced
+new empty-scene false tracks and was removed rather than retained as an unsafe
+option.
+
+This gate does not solve sloped terrain. A long ramp return can have nonzero
+vertical extent, and low-profile moving objects can be shorter than a human.
+Keep actuation disabled while transferring the new default to Dog 2, and add a
+ramp/stair simulation before treating it as general ground rejection. Set
+`min_cluster_height:=0.0` (or
+`PERCEPTION_MIN_CLUSTER_HEIGHT=0.0` in Compose) for a direct A/B run.
+
 ### Per-scan occlusion-accumulation experiment
 
 `use_occlusion_accumulation` defaults to `False` and does not alter the

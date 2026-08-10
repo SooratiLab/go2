@@ -14,6 +14,7 @@ from tracking import (
     KalmanTrack,
     assign_detections,
     cluster_moved_points,
+    filter_short_clusters,
     filter_plausible_detections,
 )
 
@@ -45,6 +46,25 @@ def test_cluster_moved_points_below_min_points_short_circuits():
     # Fewer total points than min_points -- must not even call DBSCAN.
     points = np.zeros((3, 3))
     assert cluster_moved_points(points, eps=0.5, min_points=10) == []
+
+
+def test_filter_short_clusters_rejects_planar_sampling_artifact():
+    clusters = [
+        {"centroid": np.array([1.0, 2.0, 0.0]),
+         "size": np.array([2.0, 0.4, 0.0])},
+        {"centroid": np.array([1.0, 2.0, 0.8]),
+         "size": np.array([0.8, 0.4, 1.4])},
+    ]
+
+    result = filter_short_clusters(clusters, min_height=0.2)
+
+    assert result == [clusters[1]]
+
+
+def test_filter_short_clusters_can_be_disabled():
+    clusters = [{"size": np.zeros(3)}]
+
+    assert filter_short_clusters(clusters, min_height=0.0) is clusters
 
 
 # --- filter_plausible_detections -------------------------------------------

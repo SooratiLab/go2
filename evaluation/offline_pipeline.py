@@ -39,7 +39,8 @@ from pcd_io import load_pcd_xyz_mm
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "perception"))
 from pointcloud import voxel_downsample
-from tracking import CentroidTracker, cluster_moved_points, filter_plausible_detections
+from tracking import (CentroidTracker, cluster_moved_points,
+                      filter_plausible_detections, filter_short_clusters)
 from range_image import build_range_image, previously_visible_mask
 from occlusion_accumulation import OcclusionAccumulator
 from free_space import EverFreeDetector
@@ -60,6 +61,7 @@ class PipelineParams:
     change_threshold: float = 0.15
     cluster_eps: float = 0.5
     cluster_min_points: int = 10
+    min_cluster_height: float = 0.01
     z_max: float = 2.5
     max_match_distance: float = 1.5
     max_missed_frames: int = 3
@@ -370,6 +372,7 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
                 moved = moved[keep]
 
         clusters = cluster_moved_points(moved, params.cluster_eps, params.cluster_min_points)
+        clusters = filter_short_clusters(clusters, params.min_cluster_height)
         if clusters and frame_position is not None:
             clusters = filter_plausible_detections(clusters, frame_position, params.max_sensor_range)
 

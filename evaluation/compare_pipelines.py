@@ -81,6 +81,11 @@ def parse_args():
                          help="DBSCAN cluster radius in metres (default: %(default)s)")
     parser.add_argument("--min-points", type=int, default=PipelineParams.cluster_min_points,
                          help="DBSCAN minimum cluster size (default: %(default)s)")
+    parser.add_argument(
+        "--min-cluster-height", type=float,
+        default=PipelineParams.min_cluster_height,
+        help="Minimum gravity-axis cluster extent in metres "
+             "(default: %(default)s)")
     parser.add_argument("--z-max", type=float, default=PipelineParams.z_max,
                          help="Ceiling crop height in metres (default: %(default)s)")
     parser.add_argument("--min-hits", type=int, default=PipelineParams.min_hits,
@@ -98,6 +103,7 @@ def params_from_args(args) -> PipelineParams:
         change_threshold=args.threshold,
         cluster_eps=args.eps,
         cluster_min_points=args.min_points,
+        min_cluster_height=args.min_cluster_height,
         z_max=args.z_max,
         min_hits=args.min_hits,
         use_visibility_gate=not args.no_visibility_gate,
@@ -362,6 +368,7 @@ def main():
     params = params_from_args(args)
     print(f"running current pipeline against {args.session} "
           f"(eps={params.cluster_eps} min_points={params.cluster_min_points} "
+          f"min_cluster_height={params.min_cluster_height} "
           f"threshold={params.change_threshold} z_max={params.z_max} "
           f"min_hits={params.min_hits} visibility_gate={params.use_visibility_gate})")
     track_rows, frame_summaries = run_pipeline(args.session, params)

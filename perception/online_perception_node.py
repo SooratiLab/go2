@@ -104,6 +104,9 @@ Parameters (all overridable via --ros-args -p <name>:=<value>):
     change_threshold      (float, default 0.15)  moved-point distance (m)
     cluster_eps            (float, default 0.5)   DBSCAN radius (m)
     cluster_min_points    (int,   default 10)    DBSCAN min_samples
+    min_cluster_height    (float, default 0.01)  minimum gravity-axis cluster
+                                                 extent (m); rejects planar
+                                                 surface sampling artifacts
     max_match_distance    (float, default 1.5)   track-matching gate (m) --
                                                  max distance between a
                                                  track's predicted position
@@ -395,7 +398,8 @@ from visualization_msgs.msg import Marker, MarkerArray
 # scripts already uses for its own local imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pointcloud import pointcloud2_to_xyz, voxel_downsample
-from tracking import CentroidTracker, cluster_moved_points, filter_plausible_detections
+from tracking import (CentroidTracker, cluster_moved_points,
+                      filter_plausible_detections, filter_short_clusters)
 from range_image import build_range_image, previously_visible_mask
 from occlusion_accumulation import OcclusionAccumulator
 from free_space import EverFreeDetector
@@ -426,6 +430,7 @@ class OnlinePerceptionNode(Node):
         self.declare_parameter("change_threshold", 0.15)
         self.declare_parameter("cluster_eps", 0.5)
         self.declare_parameter("cluster_min_points", 10)
+        self.declare_parameter("min_cluster_height", 0.01)
         self.declare_parameter("max_match_distance", 1.5)
         self.declare_parameter("max_missed_frames", 3)
         self.declare_parameter("max_missed_seconds", 3.0)
@@ -469,6 +474,8 @@ class OnlinePerceptionNode(Node):
         self._change_threshold = self.get_parameter("change_threshold").value
         self._cluster_eps = self.get_parameter("cluster_eps").value
         self._cluster_min_points = self.get_parameter("cluster_min_points").value
+        self._min_cluster_height = self.get_parameter(
+            "min_cluster_height").value
         self._max_sensor_range = self.get_parameter("max_sensor_range").value
         self._use_visibility_gate = self.get_parameter("use_visibility_gate").value
         self._range_image_azimuth_bins = self.get_parameter("range_image_azimuth_bins").value
@@ -491,6 +498,8 @@ class OnlinePerceptionNode(Node):
         self._dog_id = self.get_parameter("dog_id").value
         if not self._dog_id:
             raise ValueError("dog_id must be a non-empty string")
+        if self._min_cluster_height < 0:
+            raise ValueError("min_cluster_height must be non-negative")
         if (
             self._use_occlusion_accumulation
             and self._use_free_space_detection
@@ -599,6 +608,7 @@ class OnlinePerceptionNode(Node):
             f"online_perception_node ready -- accumulating "
             f"{self._accumulate_scans} scans per frame "
             f"(eps={self._cluster_eps} min_points={self._cluster_min_points} "
+            f"min_cluster_height={self._min_cluster_height} "
             f"threshold={self._change_threshold} z_max={self._z_max}, "
             f"max_missed_frames={self._max_missed_frames}, "
             f"max_missed_seconds={self._max_missed_seconds}, "
@@ -750,6 +760,9 @@ class OnlinePerceptionNode(Node):
             moved, n_unseen = self._apply_visibility_gate(moved)
 
         clusters = cluster_moved_points(moved, self._cluster_eps, self._cluster_min_points)
+        before_height_gate = len(clusters)
+        clusters = filter_short_clusters(clusters, self._min_cluster_height)
+        n_short = before_height_gate - len(clusters)
         clusters, n_implausible = self._drop_implausible_clusters(clusters)
 
         dt = stamp - self._prev_frame_stamp if self._prev_frame_stamp is not None else 0.0
@@ -761,7 +774,8 @@ class OnlinePerceptionNode(Node):
             f"frame {self._frame_count}: {len(frame)} pts, "
             f"{len(moved)} moved ({n_unseen} dropped as previously "
             f"unseen/background), {len(clusters)} clusters "
-            f"({n_implausible} dropped as implausible) (dt={dt:.2f}s, "
+            f"({n_short} too short, {n_implausible} implausible) "
+            f"(dt={dt:.2f}s, "
             f"processed in {processing_s * 1000:.1f}ms)")
 
         self._prev_frame = frame

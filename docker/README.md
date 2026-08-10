@@ -328,6 +328,12 @@ window, because offline testing confirmed that merging several sensor poses
 violates the detector's assumptions. Record both runs and compare tracks;
 do not enable actuation while screening an experimental detector.
 
+`PERCEPTION_MIN_CLUSTER_HEIGHT` defaults to `0.01` m. Exact-ground-truth
+simulation found that this removes zero-height floor sampling artifacts while
+preserving the recorded-session baselines. Set it to `0.0` for a direct A/B
+replay. Keep actuation disabled until the default has had a bounded Dog 2
+transfer check, particularly if the scene contains ramps or low obstacles.
+
 ### 6. Start the live stack and verify it from the bottom up
 
 ```bash

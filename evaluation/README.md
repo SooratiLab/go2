@@ -269,6 +269,7 @@ uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_fallback_
 | `--threshold`        | float | 0.15                    | Moved-point distance threshold (m)                                 |
 | `--eps`              | float | 0.5                     | DBSCAN cluster radius (m)                                          |
 | `--min-points`       | int   | 10                      | DBSCAN minimum cluster size                                        |
+| `--min-cluster-height` | float | 0.01                  | Minimum gravity-axis cluster extent (m); rejects exactly planar artifacts |
 | `--z-max`            | float | 2.5                     | Ceiling crop height (m)                                            |
 | `--min-hits`         | int   | 2                       | Real detections needed before a track is confirmed                 |
 | `--no-visibility-gate` | flag | off                    | Disable the odometry-referenced visibility gate                    |

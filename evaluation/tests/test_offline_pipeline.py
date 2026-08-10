@@ -37,6 +37,15 @@ def _cluster_mm(center_mm, n_side=4, spacing_mm=100.0):
                       for dx, dy, dz in offsets])
 
 
+def _vertical_cluster_mm(center_mm, height_mm=400.0):
+    """Two connected horizontal grids with nonzero vertical extent."""
+    lower = _cluster_mm(
+        (center_mm[0], center_mm[1], center_mm[2] - height_mm / 2.0))
+    upper = _cluster_mm(
+        (center_mm[0], center_mm[1], center_mm[2] + height_mm / 2.0))
+    return np.concatenate([lower, upper])
+
+
 def _write_session(tmp_path, frames_mm, frame_timestamps):
     pcd_dir = tmp_path / "pcd"
     pcd_dir.mkdir()
@@ -70,7 +79,8 @@ def test_run_pipeline_confirms_a_track_on_its_second_detection(tmp_path):
         tmp_path, frames_mm, frame_timestamps=[10.0, 10.4, 11.4])
 
     track_rows, frame_summaries = run_pipeline(
-        session_dir, PipelineParams(use_visibility_gate=False))
+        session_dir, PipelineParams(
+            use_visibility_gate=False, min_cluster_height=0.0))
 
     assert len(frame_summaries) == 3
 
@@ -120,6 +130,7 @@ def test_run_pipeline_can_use_experimental_occlusion_accumulation(tmp_path):
         session_dir,
         PipelineParams(
             use_occlusion_accumulation=True,
+            min_cluster_height=0.0,
             occlusion_azimuth_bins=72,
             occlusion_elevation_bins=36,
             occlusion_max_gap_bins=2,
@@ -178,6 +189,7 @@ def test_run_pipeline_can_use_experimental_free_space_detection(tmp_path):
         session_dir,
         PipelineParams(
             use_free_space_detection=True,
+            min_cluster_height=0.0,
             cluster_min_points=5,
             free_space_burn_in_observations=2,
             free_space_neighbor_connectivity=0,
@@ -243,6 +255,7 @@ def test_temporal_consensus_rejects_one_frame_sampling_gap(tmp_path):
         PipelineParams(
             use_visibility_gate=False,
             use_temporal_consensus=True,
+            min_cluster_height=0.0,
             temporal_history_frames=3,
             temporal_min_changed_ratio=0.5,
         ),
@@ -275,6 +288,7 @@ def test_temporal_consensus_preserves_persistent_motion(tmp_path):
         PipelineParams(
             use_visibility_gate=False,
             use_temporal_consensus=True,
+            min_cluster_height=0.0,
             temporal_history_frames=3,
             temporal_min_changed_ratio=0.5,
         ),
@@ -282,6 +296,37 @@ def test_temporal_consensus_preserves_persistent_motion(tmp_path):
 
     assert len(frame_summaries[3]["moved"]) >= 10
     assert any(row["frame"] == 4 for row in track_rows)
+
+
+def test_run_pipeline_rejects_planar_cluster_but_keeps_vertical_object(
+        tmp_path):
+    frames_mm = [
+        _BACKGROUND_MM,
+        np.concatenate([
+            _BACKGROUND_MM,
+            _cluster_mm((1000.0, 1000.0, 0.0)),
+            _vertical_cluster_mm((3000.0, 1000.0, 500.0)),
+        ]),
+        np.concatenate([
+            _BACKGROUND_MM,
+            _cluster_mm((1500.0, 1000.0, 0.0)),
+            _vertical_cluster_mm((3500.0, 1000.0, 500.0)),
+        ]),
+    ]
+    session_dir = _write_session(
+        tmp_path, frames_mm, frame_timestamps=[0.0, 1.0, 2.0])
+
+    track_rows, _ = run_pipeline(
+        session_dir,
+        PipelineParams(
+            use_visibility_gate=False,
+            min_cluster_height=0.2,
+        ),
+    )
+
+    assert len(track_rows) == 1
+    assert track_rows[0]["frame"] == 2
+    assert abs(track_rows[0]["centroid_z_m"] - 0.5) < 0.1
 
 
 def test_temporal_consensus_cannot_wrap_occlusion_accumulator(tmp_path):

@@ -63,6 +63,22 @@ def cluster_moved_points(points: np.ndarray, eps: float, min_points: int) -> lis
     return clusters
 
 
+def filter_short_clusters(clusters: list, min_height: float) -> list:
+    """
+    Drop clusters whose gravity-axis extent is below ``min_height`` metres.
+
+    FastLIO's registered frame is gravity aligned, so vertical extent does
+    not depend on the sensor's mounting height or the robot's pitch. This is
+    deliberately a cluster-shape gate rather than a fixed world-z floor crop:
+    the latter would only work while the dog remains on the same level where
+    mapping started. A non-positive threshold disables the gate.
+    """
+    if min_height <= 0:
+        return clusters
+    return [cluster for cluster in clusters
+            if cluster.get("size", np.zeros(3))[2] >= min_height]
+
+
 def filter_plausible_detections(clusters: list, sensor_position: np.ndarray,
                                  max_range: float) -> list:
     """

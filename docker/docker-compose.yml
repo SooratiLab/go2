@@ -142,6 +142,8 @@ services:
       - "accumulate_stride:=${PERCEPTION_ACCUMULATE_STRIDE:-0}"
       - "-p"
       - "cluster_min_points:=${PERCEPTION_CLUSTER_MIN_POINTS:-10}"
+      - "-p"
+      - "min_cluster_height:=${PERCEPTION_MIN_CLUSTER_HEIGHT:-0.01}"
     profiles: ["hardware", "replay"]
     depends_on:
       - fastlio

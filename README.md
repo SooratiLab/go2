@@ -61,8 +61,10 @@ carefully gated JetPack 6 pilot.
   confirmation step to filter single-frame noise, an odometry-based
   plausibility gate, an odometry-referenced visibility gate that fixes the
   moving-sensor false-positive problem a stationary-only pipeline doesn't
-  have to deal with, and re-identification that bridges genuine stops or
-  occlusions beyond what coasting alone can trust. Validated against
+  have to deal with, a conservative minimum-height gate for planar sampling
+  artifacts found by exact-ground-truth simulation, and re-identification
+  that bridges genuine stops or occlusions beyond what coasting alone can
+  trust. Validated against
   replayed bags standing in for a live sensor across stationary, walking,
   stop-and-go, degraded pre-fix, and (with real caveats found along the
   way) outdoor sessions -- reproduces Kei's own documented "2 tracks
