@@ -13,6 +13,8 @@ computed from a recorded bag alone.
 Usage:
   python3 score_session.py SESSION_DIR [--lidar-work PATH]
                            [--max-match 1.0] [--voxel-size 0.05]
+                           [--change-threshold 0.15]
+                           [--cluster-eps 0.5] [--cluster-min-points 10]
                            [--out metrics.json]
 """
 import argparse
@@ -67,6 +69,38 @@ def main():
         '--voxel-size', type=positive_float, default=0.05,
         help='perception voxel size in metres (default 0.05)')
     parser.add_argument(
+        '--change-threshold', type=positive_float, default=0.15,
+        help='nearest-neighbour change threshold in metres (default 0.15)')
+    parser.add_argument(
+        '--cluster-eps', type=positive_float, default=0.5,
+        help='DBSCAN neighbourhood radius in metres (default 0.5)')
+    parser.add_argument(
+        '--cluster-min-points', type=int, default=10,
+        help='DBSCAN minimum cluster size (default 10)')
+    parser.add_argument(
+        '--max-missed-frames', type=int, default=3,
+        help='tracker updates retained without a measurement (default 3)')
+    parser.add_argument(
+        '--min-cluster-height', type=float, default=0.01,
+        help='minimum gravity-axis cluster extent in metres (default 0.01; '
+             'use 0 for an unfiltered surface experiment)')
+    parser.add_argument(
+        '--point-to-plane', action='store_true',
+        help='enable the experimental local-surface rejection gate')
+    parser.add_argument(
+        '--multi-depth-events', action='store_true',
+        help='replace nearest-neighbour change detection with the '
+             'experimental scan-level multi-depth event detector')
+    parser.add_argument(
+        '--surface-neighbor-count', type=int, default=8,
+        help='previous-frame neighbours used for each local plane (default 8)')
+    parser.add_argument(
+        '--surface-max-neighbor-distance', type=positive_float, default=0.5,
+        help='maximum local-plane support radius in metres (default 0.5)')
+    parser.add_argument(
+        '--surface-max-roughness', type=float, default=0.05,
+        help='maximum RMS plane roughness in metres (default 0.05)')
+    parser.add_argument(
         '--out', default=None,
         help='write metrics JSON here as well as printing a summary')
     parser.add_argument(
@@ -87,7 +121,30 @@ def main():
                                   run_pipeline)
 
     t0 = time.perf_counter()
-    pipeline_params = PipelineParams(voxel_size=args.voxel_size)
+    if args.min_cluster_height < 0:
+        parser.error('--min-cluster-height must be non-negative')
+    if args.cluster_min_points <= 0:
+        parser.error('--cluster-min-points must be greater than zero')
+    if args.max_missed_frames < 0:
+        parser.error('--max-missed-frames must be non-negative')
+    if args.surface_neighbor_count < 3:
+        parser.error('--surface-neighbor-count must be at least 3')
+    if args.surface_max_roughness < 0:
+        parser.error('--surface-max-roughness must be non-negative')
+
+    pipeline_params = PipelineParams(
+        voxel_size=args.voxel_size,
+        change_threshold=args.change_threshold,
+        cluster_eps=args.cluster_eps,
+        cluster_min_points=args.cluster_min_points,
+        max_missed_frames=args.max_missed_frames,
+        min_cluster_height=args.min_cluster_height,
+        use_point_to_plane=args.point_to_plane,
+        use_multi_depth_events=args.multi_depth_events,
+        surface_neighbor_count=args.surface_neighbor_count,
+        surface_max_neighbor_distance=args.surface_max_neighbor_distance,
+        surface_max_roughness=args.surface_max_roughness,
+    )
     track_rows, frame_summaries = run_pipeline(session_dir, pipeline_params)
     pipeline_seconds = time.perf_counter() - t0
     n_frames = len(frame_summaries)
@@ -114,15 +171,89 @@ def main():
     metrics['pipeline_wall_time_s'] = pipeline_seconds
     metrics['pipeline_ms_per_frame'] = (
         pipeline_seconds * 1000.0 / n_frames if n_frames else None)
+    processed_point_counts = [
+        len(frame['points']) for frame in frame_summaries]
+    metrics['processed_points_per_frame'] = {
+        'mean': (sum(processed_point_counts) / n_frames
+                 if n_frames else None),
+        'min': min(processed_point_counts) if n_frames else None,
+        'max': max(processed_point_counts) if n_frames else None,
+    }
     metrics['n_frames'] = n_frames
     metrics['session'] = str(session_dir)
     metrics['scenario'] = meta.get('scenario')
     metrics['max_match_m'] = args.max_match
     metrics['pipeline_parameters'] = {
         'voxel_size_m': pipeline_params.voxel_size,
+        'change_threshold_m': pipeline_params.change_threshold,
+        'cluster_eps_m': pipeline_params.cluster_eps,
+        'cluster_min_points': pipeline_params.cluster_min_points,
+        'max_missed_frames': pipeline_params.max_missed_frames,
+        'min_cluster_height_m': pipeline_params.min_cluster_height,
+        'point_to_plane': pipeline_params.use_point_to_plane,
+        'surface_neighbor_count': pipeline_params.surface_neighbor_count,
+        'surface_max_neighbor_distance_m': (
+            pipeline_params.surface_max_neighbor_distance),
+        'surface_max_roughness_m': pipeline_params.surface_max_roughness,
+        'multi_depth_events': pipeline_params.use_multi_depth_events,
+        'multi_depth_history_images': (
+            pipeline_params.multi_depth_history_images),
+        'multi_depth_minimum_history_images': (
+            pipeline_params.multi_depth_minimum_history_images),
+        'multi_depth_azimuth_bins': (
+            pipeline_params.multi_depth_azimuth_bins),
+        'multi_depth_elevation_bins': (
+            pipeline_params.multi_depth_elevation_bins),
+        'multi_depth_neighbor_pixels': (
+            pipeline_params.multi_depth_neighbor_pixels),
+        'multi_depth_tolerance_m': pipeline_params.multi_depth_tolerance,
+        'multi_depth_crossing_min_images': (
+            pipeline_params.multi_depth_crossing_min_images),
+        'multi_depth_parallel_images': (
+            pipeline_params.multi_depth_parallel_images),
+        'multi_depth_parallel_min_step_m': (
+            pipeline_params.multi_depth_parallel_min_step),
+        'multi_depth_map_history_images': (
+            pipeline_params.multi_depth_map_history_images),
+        'multi_depth_map_consistency_distance_m': (
+            pipeline_params.multi_depth_map_consistency_distance),
+        'multi_depth_event_voxel_size_m': (
+            pipeline_params.multi_depth_event_voxel_size),
     }
     metrics['track_time_origin_s'] = first_frame_stamp
     metrics['n_coasting_track_rows'] = len(aligned_rows) - len(scoring_rows)
+    surface_frames = [
+        frame['point_to_plane'] for frame in frame_summaries
+        if 'point_to_plane' in frame
+    ]
+    if surface_frames:
+        metrics['point_to_plane'] = {
+            'input_candidates': sum(
+                frame['input_candidates'] for frame in surface_frames),
+            'supported_candidates': sum(
+                frame['supported_candidates'] for frame in surface_frames),
+            'rejected_candidates': sum(
+                frame['rejected_candidates'] for frame in surface_frames),
+        }
+    multi_depth_frames = [
+        frame['multi_depth_events'] for frame in frame_summaries
+        if 'multi_depth_events' in frame
+    ]
+    if multi_depth_frames:
+        metrics['multi_depth_events'] = {
+            key: {
+                'total': sum(frame[key] for frame in multi_depth_frames),
+                'max_frame': max(frame[key] for frame in multi_depth_frames),
+            }
+            for key in (
+                'crossing_candidates',
+                'receding_candidates',
+                'approaching_candidates',
+                'map_rejected_candidates',
+                'seed_events',
+                'recovered_events',
+            )
+        }
     metrics['acceptance'] = evaluate_acceptance(
         metrics, load_acceptance(args.acceptance))
 
