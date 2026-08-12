@@ -164,6 +164,114 @@ def test_occlusion_pipeline_requires_pose_for_every_frame(tmp_path):
         )
 
 
+def test_run_pipeline_can_use_multi_depth_events(tmp_path):
+    background = _cluster_mm((5000.0, 0.0, 0.0), n_side=7)
+    frames_mm = [background, background, background]
+    moving = np.concatenate([
+        background,
+        _cluster_mm((3000.0, 0.0, 0.0), n_side=5),
+    ])
+    frames_mm.extend([moving, moving])
+    session_dir = _write_session(
+        tmp_path,
+        frames_mm,
+        frame_timestamps=[0.0, 0.1, 0.2, 0.3, 0.4],
+    )
+
+    track_rows, frame_summaries = run_pipeline(
+        session_dir,
+        PipelineParams(
+            use_multi_depth_events=True,
+            min_cluster_height=0.0,
+            cluster_min_points=5,
+            multi_depth_history_images=3,
+            multi_depth_minimum_history_images=3,
+            multi_depth_azimuth_bins=360,
+            multi_depth_elevation_bins=90,
+            multi_depth_neighbor_pixels=0,
+            multi_depth_map_consistency_distance=0.01,
+        ),
+    )
+
+    diagnostics = frame_summaries[3]["multi_depth_events"]
+    assert diagnostics["crossing_candidates"] >= 5
+    assert diagnostics["seed_events"] >= 5
+    assert len(frame_summaries[3]["moved"]) >= 5
+    assert any(row["frame"] == 4 for row in track_rows)
+
+
+def test_multi_depth_events_can_use_point_to_plane_cleanup(tmp_path):
+    background = _cluster_mm((5000.0, 0.0, 0.0), n_side=7)
+    frames_mm = [background, background, background]
+    moving = np.concatenate([
+        background,
+        _cluster_mm((3000.0, 0.0, 0.0), n_side=5),
+    ])
+    frames_mm.append(moving)
+    session_dir = _write_session(
+        tmp_path,
+        frames_mm,
+        frame_timestamps=[0.0, 0.1, 0.2, 0.3],
+    )
+
+    _, frame_summaries = run_pipeline(
+        session_dir,
+        PipelineParams(
+            use_multi_depth_events=True,
+            use_point_to_plane=True,
+            min_cluster_height=0.0,
+            cluster_min_points=5,
+            multi_depth_history_images=3,
+            multi_depth_minimum_history_images=3,
+            multi_depth_azimuth_bins=360,
+            multi_depth_elevation_bins=90,
+            multi_depth_neighbor_pixels=0,
+            multi_depth_map_consistency_distance=0.01,
+        ),
+    )
+
+    assert "multi_depth_events" in frame_summaries[3]
+    assert "point_to_plane" in frame_summaries[3]
+    assert frame_summaries[3]["point_to_plane"]["input_candidates"] >= 5
+
+
+def test_multi_depth_events_require_pose_for_every_frame(tmp_path):
+    session_dir = _write_session(
+        tmp_path,
+        [_BACKGROUND_MM, _BACKGROUND_MM],
+        frame_timestamps=[0.0, 0.1],
+    )
+    with open(session_dir / "poses.csv", "w", newline="") as handle:
+        csv.writer(handle).writerow(
+            ["frame", "timestamp", "x", "y", "z",
+             "qx", "qy", "qz", "qw"])
+
+    with np.testing.assert_raises_regex(
+        ValueError, "exactly one pose row per PCD frame"):
+        run_pipeline(
+            session_dir,
+            PipelineParams(use_multi_depth_events=True),
+        )
+
+
+def test_multi_depth_events_reject_aggregate_frames(tmp_path):
+    session_dir = _write_session(
+        tmp_path,
+        [_BACKGROUND_MM, _BACKGROUND_MM],
+        frame_timestamps=[0.0, 0.1],
+    )
+    with open(session_dir / "poses.csv", "a", newline="") as handle:
+        csv.writer(handle).writerow(
+            [0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+
+    with np.testing.assert_raises_regex(
+        ValueError, "exactly one pose row per PCD frame"):
+        run_pipeline(
+            session_dir,
+            PipelineParams(use_multi_depth_events=True),
+        )
+
+
 def test_run_pipeline_can_use_experimental_free_space_detection(tmp_path):
     # Repeated background returns establish the ray volume in front of a
     # wall as free. A compact object then enters that volume in two
@@ -327,6 +435,46 @@ def test_run_pipeline_rejects_planar_cluster_but_keeps_vertical_object(
     assert len(track_rows) == 1
     assert track_rows[0]["frame"] == 2
     assert abs(track_rows[0]["centroid_z_m"] - 0.5) < 0.1
+
+
+def test_point_to_plane_gate_rejects_resampled_static_surface(tmp_path):
+    def sampled_plane_mm(offset_mm):
+        return np.array([
+            [x + offset_mm, y + offset_mm, 0.0]
+            for x in range(-500, 501, 250)
+            for y in range(-500, 501, 250)
+        ])
+
+    session_dir = _write_session(
+        tmp_path,
+        [sampled_plane_mm(0.0),
+         sampled_plane_mm(125.0),
+         sampled_plane_mm(250.0)],
+        frame_timestamps=[0.0, 1.0, 2.0],
+    )
+
+    baseline_tracks, _ = run_pipeline(
+        session_dir,
+        PipelineParams(
+            use_visibility_gate=False,
+            min_cluster_height=0.0,
+        ),
+    )
+    surface_tracks, surface_frames = run_pipeline(
+        session_dir,
+        PipelineParams(
+            use_visibility_gate=False,
+            use_point_to_plane=True,
+            min_cluster_height=0.0,
+        ),
+    )
+
+    assert len(baseline_tracks) == 1
+    assert surface_tracks == []
+    diagnostics = surface_frames[1]["point_to_plane"]
+    assert diagnostics["input_candidates"] == 25
+    assert diagnostics["supported_candidates"] == 16
+    assert diagnostics["rejected_candidates"] == 16
 
 
 def test_temporal_consensus_cannot_wrap_occlusion_accumulator(tmp_path):

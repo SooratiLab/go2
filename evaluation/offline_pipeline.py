@@ -44,7 +44,9 @@ from tracking import (CentroidTracker, cluster_moved_points,
 from range_image import build_range_image, previously_visible_mask
 from occlusion_accumulation import OcclusionAccumulator
 from free_space import EverFreeDetector
+from multi_depth_events import MultiDepthEventDetector
 from temporal_consensus import changed_in_history_mask
+from surface_change import point_to_plane_changed_mask
 
 
 @dataclass
@@ -75,6 +77,13 @@ class PipelineParams:
     range_image_elevation_bins: int = 36
     range_image_tolerance: float = 0.3
     range_image_tolerance_ratio: float = 0.0
+    # Experimental monotonic gate on the established point-to-point detector.
+    # It rejects candidates consistent with tangential resampling of a locally
+    # planar previous-frame surface and fails open where support is unreliable.
+    use_point_to_plane: bool = False
+    surface_neighbor_count: int = 8
+    surface_max_neighbor_distance: float = 0.5
+    surface_max_roughness: float = 0.05
     # DOF-LIO/PGP-DOR-inspired multi-frame change voting. Disabled by
     # default; the one-frame established detector remains byte-for-byte
     # equivalent when false.
@@ -97,6 +106,22 @@ class PipelineParams:
     occlusion_activation_threshold: float = 0.30
     occlusion_activation_range_ratio: float = 0.30
     occlusion_point_depth_tolerance: float = 0.50
+    # Scan-level M-detector adaptation. It is an offline alternative detector,
+    # not a wrapper around the released ROS 1 implementation, and requires
+    # one registered scan plus one pose per exported frame.
+    use_multi_depth_events: bool = False
+    multi_depth_history_images: int = 5
+    multi_depth_minimum_history_images: int = 3
+    multi_depth_azimuth_bins: int = 180
+    multi_depth_elevation_bins: int = 60
+    multi_depth_neighbor_pixels: int = 1
+    multi_depth_tolerance: float = 0.15
+    multi_depth_crossing_min_images: int = 2
+    multi_depth_parallel_images: int = 3
+    multi_depth_parallel_min_step: float = 0.05
+    multi_depth_map_history_images: int = 10
+    multi_depth_map_consistency_distance: float = 0.10
+    multi_depth_event_voxel_size: float = 0.20
     # Experimental Dynablox-inspired alternative. This is a sparse ray map,
     # not the upstream TSDF/Voxblox implementation. It remains off by default.
     use_free_space_detection: bool = False
@@ -132,6 +157,15 @@ def load_frame_poses(poses_csv: Path):
     return positions, stamps
 
 
+def _pose_rows_per_frame(poses_csv: Path):
+    counts = {}
+    with poses_csv.open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            frame_idx = int(row["frame"])
+            counts[frame_idx] = counts.get(frame_idx, 0) + 1
+    return counts
+
+
 def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
     """
     Replay one exported session (a directory containing pcd/frame_*.pcd and
@@ -157,6 +191,17 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
         raise FileNotFoundError(f"no frame_*.pcd files under {pcd_dir}")
 
     odom_positions, odom_stamps = load_frame_poses(session_dir / "poses.csv")
+    if params.use_multi_depth_events:
+        pose_counts = _pose_rows_per_frame(session_dir / "poses.csv")
+        invalid_frames = [
+            frame_idx for frame_idx in range(len(pcd_paths))
+            if pose_counts.get(frame_idx, 0) != 1
+        ]
+        if invalid_frames:
+            preview = ", ".join(str(frame) for frame in invalid_frames[:5])
+            raise ValueError(
+                "multi-depth events require exactly one pose row per PCD "
+                f"frame; invalid frame(s): {preview}")
 
     tracker = CentroidTracker(
         max_match_distance=params.max_match_distance,
@@ -169,18 +214,22 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
         reid_max_distance=params.reid_max_distance,
         reid_window_seconds=params.reid_window_seconds,
     )
-    if (
-        params.use_occlusion_accumulation
-        and params.use_free_space_detection
-    ):
+    alternative_detectors = sum((
+        params.use_occlusion_accumulation,
+        params.use_free_space_detection,
+        params.use_multi_depth_events,
+    ))
+    if alternative_detectors > 1:
         raise ValueError(
-            "occlusion accumulation and free-space detection are "
-            "mutually exclusive")
+            "experimental alternative detectors are mutually exclusive")
     if params.use_temporal_consensus:
-        if params.use_occlusion_accumulation:
+        if (
+            params.use_occlusion_accumulation
+            or params.use_multi_depth_events
+        ):
             raise ValueError(
-                "temporal consensus and occlusion accumulation are "
-                "mutually exclusive")
+                "temporal consensus and the selected alternative detector "
+                "are mutually exclusive")
         if params.temporal_history_frames < 2:
             raise ValueError(
                 "temporal_history_frames must be at least 2")
@@ -202,6 +251,24 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
             activation_threshold=params.occlusion_activation_threshold,
             activation_range_ratio=params.occlusion_activation_range_ratio,
             point_depth_tolerance=params.occlusion_point_depth_tolerance,
+        )
+    multi_depth_detector = None
+    if params.use_multi_depth_events:
+        multi_depth_detector = MultiDepthEventDetector(
+            history_images=params.multi_depth_history_images,
+            minimum_history_images=(
+                params.multi_depth_minimum_history_images),
+            azimuth_bins=params.multi_depth_azimuth_bins,
+            elevation_bins=params.multi_depth_elevation_bins,
+            neighbor_pixels=params.multi_depth_neighbor_pixels,
+            depth_tolerance=params.multi_depth_tolerance,
+            crossing_min_images=params.multi_depth_crossing_min_images,
+            parallel_images=params.multi_depth_parallel_images,
+            parallel_min_step=params.multi_depth_parallel_min_step,
+            map_history_images=params.multi_depth_map_history_images,
+            map_consistency_distance=(
+                params.multi_depth_map_consistency_distance),
+            event_voxel_size=params.multi_depth_event_voxel_size,
         )
     free_space_detector = None
     if params.use_free_space_detection:
@@ -246,6 +313,12 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
                         "occlusion accumulation requires an odometry pose "
                         f"for every frame; frame {frame_idx} has none")
                 occlusion_accumulator.update(points_m, frame_position)
+            if multi_depth_detector is not None:
+                if frame_position is None:
+                    raise ValueError(
+                        "multi-depth events require an odometry pose for "
+                        f"every frame; frame {frame_idx} has none")
+                multi_depth_detector.update(points_m, frame_position)
             if free_space_detector is not None:
                 if frame_position is None:
                     raise ValueError(
@@ -262,14 +335,55 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
             continue
 
         occlusion_diagnostics = None
+        multi_depth_diagnostics = None
         temporal_diagnostics = None
+        surface_diagnostics = None
         if (
             params.use_temporal_consensus
             and prev_stamp is not None
             and frame_stamp < prev_stamp
         ):
             frame_history.clear()
-        if occlusion_accumulator is not None:
+        if multi_depth_detector is not None:
+            if frame_position is None:
+                raise ValueError(
+                    "multi-depth events require an odometry pose for every "
+                    f"frame; frame {frame_idx} has none")
+            if prev_stamp is not None and frame_stamp < prev_stamp:
+                multi_depth_detector.reset()
+            result = multi_depth_detector.update(points_m, frame_position)
+            moved = result.moved_points
+            multi_depth_diagnostics = {
+                "history_images": result.history_images,
+                "crossing_candidates": result.crossing_candidates,
+                "receding_candidates": result.receding_candidates,
+                "approaching_candidates": result.approaching_candidates,
+                "map_rejected_candidates": (
+                    result.map_rejected_candidates),
+                "seed_events": result.seed_events,
+                "recovered_events": result.recovered_events,
+            }
+            if params.use_point_to_plane and len(moved):
+                tree = cKDTree(prev_frame)
+                surface_result = point_to_plane_changed_mask(
+                    moved,
+                    prev_frame,
+                    params.change_threshold,
+                    params.surface_neighbor_count,
+                    params.surface_max_neighbor_distance,
+                    params.surface_max_roughness,
+                    reference_tree=tree,
+                )
+                before_surface_gate = len(moved)
+                moved = moved[surface_result.changed_mask]
+                surface_diagnostics = {
+                    "input_candidates": before_surface_gate,
+                    "supported_candidates": int(
+                        surface_result.supported_mask.sum()),
+                    "rejected_candidates": int(
+                        (~surface_result.changed_mask).sum()),
+                }
+        elif occlusion_accumulator is not None:
             if frame_position is None:
                 raise ValueError(
                     "occlusion accumulation requires an odometry pose "
@@ -346,6 +460,25 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
             distances, _ = tree.query(points_m, k=1)
             moved = points_m[
                 distances > params.change_threshold]
+            if params.use_point_to_plane and len(moved):
+                surface_result = point_to_plane_changed_mask(
+                    moved,
+                    prev_frame,
+                    params.change_threshold,
+                    params.surface_neighbor_count,
+                    params.surface_max_neighbor_distance,
+                    params.surface_max_roughness,
+                    reference_tree=tree,
+                )
+                before_surface_gate = len(moved)
+                moved = moved[surface_result.changed_mask]
+                surface_diagnostics = {
+                    "input_candidates": before_surface_gate,
+                    "supported_candidates": int(
+                        surface_result.supported_mask.sum()),
+                    "rejected_candidates": int(
+                        (~surface_result.changed_mask).sum()),
+                }
             if params.use_temporal_consensus:
                 consensus = changed_in_history_mask(
                     moved,
@@ -404,10 +537,14 @@ def run_pipeline(session_dir: Path, params: PipelineParams = PipelineParams()):
         }
         if occlusion_diagnostics is not None:
             frame_summary["occlusion"] = occlusion_diagnostics
+        if multi_depth_diagnostics is not None:
+            frame_summary["multi_depth_events"] = multi_depth_diagnostics
         if free_space_detector is not None:
             frame_summary["free_space"] = free_space_diagnostics
         if temporal_diagnostics is not None:
             frame_summary["temporal_consensus"] = temporal_diagnostics
+        if surface_diagnostics is not None:
+            frame_summary["point_to_plane"] = surface_diagnostics
         frame_summaries.append(frame_summary)
         frame_history.append(points_m)
         if len(frame_history) > params.temporal_history_frames:

@@ -38,6 +38,7 @@ services:
     environment: *dds-environment
     volumes:
       - ./config/mid360.yaml:/opt/fastlio-config/mid360.yaml:ro
+      - ./config/mid360_fixed_extrinsic.yaml:/opt/fastlio-config/mid360_fixed_extrinsic.yaml:ro
     # Use the repository-owned live configuration without rebuilding the
     # image. In particular, this disables upstream's unlimited PCD retention,
     # which otherwise grows until the mapper exits or exhausts memory.
@@ -47,7 +48,9 @@ services:
       - fast_lio
       - mapping.launch.py
       - config_path:=/opt/fastlio-config
-      - config_file:=mid360.yaml
+      # The alternate filename is an explicit replay A/B control. Leaving the
+      # variable unset preserves the live-verified online-extrinsic config.
+      - config_file:=${FASTLIO_CONFIG_FILE:-mid360.yaml}
       - rviz:=false
     restart: unless-stopped
     profiles: ["hardware", "replay", "export"]

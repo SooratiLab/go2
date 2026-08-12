@@ -611,6 +611,14 @@ CSV instead:
 BAG_PATH=/path/to/bag EXPORT_OUTPUT_DIR=/path/to/write/into docker compose --profile export up
 ```
 
+FastLIO uses `mid360.yaml` by default, preserving the live-verified online
+LiDAR-to-IMU extrinsic estimation. For a replay-only A/B run, set
+`FASTLIO_CONFIG_FILE=mid360_fixed_extrinsic.yaml`; the alternate file is
+test-enforced to differ only by setting `extrinsic_est_en: false`. Write each
+variant to a separate output directory and keep actuation disabled. Do not use
+the fixed variant for hardware until replay evidence justifies changing the
+default.
+
 `EXPORT_OUTPUT_DIR` defaults to `../data/export` if unset; `EXPORT_ACCUMULATE`
 (default 10, matching `export_fastlio.py`'s own default) controls how many
 scans get merged into each output frame. Stop with Ctrl+C once the `bag`

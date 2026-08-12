@@ -16,6 +16,7 @@ pcd_io.py               binary PCD reader (x/y/z, matching export_fastlio.py's o
 offline_pipeline.py     replays an exported session through perception/tracking.py
 compare_pipelines.py    CLI: run + compare + visualise, one command per session
 compare_occlusion_detector.py  A/B test experimental range-image accumulation
+compare_multi_depth_detector.py A/B test scan-level multi-depth events
 compare_free_space_detector.py A/B test experimental free-space history gate
 compare_temporal_consensus.py A/B test multi-frame change consensus
 compare_visibility_tolerance.py  A/B test fixed vs range-adaptive visibility
@@ -106,6 +107,58 @@ Do not connect this mode to actuation during initial tests. Record both the
 normal and experimental track topics against labelled walking, crossing,
 standing, and no-person scenes first.
 
+### Experimental multi-depth events
+
+`compare_multi_depth_detector.py` screens a bounded adaptation of
+M-detector's three depth-order tests against the established detector:
+
+```bash
+uv run --locked python evaluation/compare_multi_depth_detector.py \
+    data/2026-05-12_soton_indoor_dog1_scan1 \
+    --cluster-eps 0.7 --cluster-min-points 3 \
+    --max-missed-frames 30
+```
+
+Each historical scan has its own sensor origin and minimum/maximum spherical
+depth image. A current point becomes a seed after repeated nearer-surface
+crossings, a monotonic approaching sequence, or a monotonic receding sequence.
+Recent non-event map points reject candidates consistent with static geometry;
+points sharing a 0.20 m voxel with a surviving seed are recovered before
+DBSCAN. The summary records all three candidate counts, map rejections, seed
+and recovered counts, runtime, and every parameter used.
+
+This is not a reproduction of the paper's point-stream implementation. The
+export contains one timestamp per registered scan rather than one timestamp
+per point, so evidence is evaluated at 10 Hz and cannot achieve or measure the
+paper's point-arrival latency. The prototype also uses same-voxel recovery
+instead of the full clustered, ground-aware bounding-box growth stage.
+
+The exact-ground-truth simulator screen used individual scans,
+`cluster_eps=0.7`, `cluster_min_points=3`, and 30 missed updates so the tracker's
+coasting time remained comparable to the old 1 Hz aggregate runs. At 6,000
+rays per scan it kept both empty rooms clear and improved the moving walker to
+1.8 s latency, 47/76 moving-frame coverage, one ID, 0.154 m position RMSE and
+0.069 m/s speed MAE. It nevertheless failed the experiment: the moving ramp
+created two false tracks and walker coverage remained below the 85% gate.
+Increasing the map-consistency distance enough to clear the ramp removed the
+low hazard and most walker evidence.
+
+Density did not remove that tradeoff. About 750 rays per scan left only 2/76
+moving-walker observations. At 24,000 rays the result rose only to 48/76 while
+the moving-empty scene gained two false tracks and processing rose to roughly
+157 to 201 ms/frame. A three-image vote reduced walker coverage to 40/76 without
+removing those dense-cloud false tracks.
+
+On the one-scan `soton_indoor` export, the permissive shared clustering and
+30-update coast setting produced 42 IDs/192 measured rows with the established
+detector and 8 IDs/85 rows with multi-depth events. Those reductions are not
+accuracy evidence: only one experimental trajectory had sustained overlap
+with a known aggregate-frame path, and it also extended into spatially
+questionable observations. The earlier occlusion accumulator remains the
+cleaner physical A/B candidate. Multi-depth events stay offline-only and
+disabled by default until raw point timestamps and labelled scenes are
+available.
+
 ### Experimental free-space history
 
 `compare_free_space_detector.py` screens a Dynablox-inspired temporal gate
@@ -188,6 +241,31 @@ removed only 9–26 points per session and changed no confirmed track count;
 0.10 removed more points but still changed no track count. There is no
 recorded-data justification for enabling it by default, though the option is
 available for a genuinely longer-range dataset.
+
+### Experimental point-to-plane surface gate
+
+The default-off point-to-plane gate screens candidates against a local surface
+in the previous registered frame. It is useful for testing whether a sparse
+scan merely sampled a different location on the same floor or wall:
+
+```bash
+uv run --locked python evaluation/compare_pipelines.py \
+    data/2026-05-12_soton_indoor_dog1 \
+    --point-to-plane --min-cluster-height 0 --no-gif \
+    --output-dir /tmp/soton-point-to-plane
+```
+
+The defaults use eight neighbours, a 0.5 m support radius, and at most 0.05 m
+RMS surface roughness. Unsupported neighbourhoods fail open. This gate is an
+offline experiment and cannot be enabled on the live node.
+
+At the live-matched simulation density it replaces the height gate without
+creating tracks in `moving_empty` or the 10-degree ramp guard, and preserves
+the 0.30 m low hazard. It does not improve moving-walker latency or coverage.
+The same setting preserves both known `soton_indoor` tracks and all 11 observed
+rows, but reduces outputs on unlabelled recordings. Keep it disabled until
+labelled moving-sensor data can distinguish false-track removal from missed
+objects.
 
 ### Evaluating the stop response
 

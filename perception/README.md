@@ -24,11 +24,17 @@ changed and why.
   suppresses "moved" points a moving sensor's own viewpoint change
   produced, rather than something actually moving -- see "Visibility gate"
   below. Plain numpy, no rclpy dependency.
+- `surface_change.py` -- an offline, default-off point-to-plane experiment
+  that rejects existing change candidates consistent with resampling a local
+  static surface. It fails open when the previous scan cannot support a plane.
 - `occlusion_accumulation.py` -- experimental pose-compensated temporal
   range-image detector adapted from Kim et al. (2025). It is used only by
   the offline A/B evaluator, not the live node; see
   `../evaluation/README.md` for the technical background and mixed initial
   result.
+- `multi_depth_events.py` -- offline scan-level adaptation of M-detector's
+  crossing, approaching, and receding depth-order evidence. It requires one
+  registered scan and pose per frame and remains disabled by default.
 - `free_space.py` -- experimental sparse free-space history adapted from
   Dynablox's central motion cue. Repeated pose-aligned rays establish
   trustworthy free voxels; the established detector can then reject candidates
@@ -379,6 +385,28 @@ ramp/stair simulation before treating it as general ground rejection. Set
 `min_cluster_height:=0.0` (or
 `PERCEPTION_MIN_CLUSTER_HEIGHT=0.0` in Compose) for a direct A/B run.
 
+### Point-to-plane surface experiment
+
+The offline evaluator can replace the height gate with a default-off local
+surface check. For each point already accepted by point-to-point change
+detection, `surface_change.py` fits a plane to eight previous-frame neighbours
+within 0.5 m. A well-supported candidate is retained only when its displacement
+normal to that plane exceeds the normal 0.15 m change threshold. Sparse, rough,
+or line-like neighbourhoods fail open.
+
+With `min_cluster_height=0`, the six-scene MuJoCo matrix keeps the empty room
+and 10-degree ramp clear and preserves the walker and 0.30 m low hazard. It
+does not solve the moving-walker failure: latency remains 3.9 s and coverage
+3/7 at the live-matched density. Doubling the rays raises coverage to 4/7 but
+also raises processing cost and leaves latency unchanged.
+
+The 0.5 m support radius preserves both known `soton_indoor` tracks and all 11
+observations, but changes unlabelled sessions: `walk_test` falls from 13 IDs/51
+observations to 12/38, fallback dog 1 from 14/54 to 9/43, and fallback dog 2
+from 7/41 to 6/40. Those reductions cannot be called improvements without
+labels. The feature therefore remains offline-only and disabled by default;
+the live node retains the conservative 0.01 m cluster-height gate.
+
 ### Per-scan occlusion-accumulation experiment
 
 `use_occlusion_accumulation` defaults to `False` and does not alter the
@@ -404,6 +432,37 @@ Start with:
 -p accumulate_stride:=1
 -p cluster_min_points:=5
 ```
+
+### Scan-level multi-depth event experiment
+
+`multi_depth_events.py` is a default-off offline prototype based on the three
+occlusion cases in M-detector. It retains several one-scan depth images with
+their matching sensor origins, tests repeated surface crossings and monotonic
+approaching/receding depth order, rejects seeds consistent with a recent
+stationary map, and recovers points in the same small voxels before the normal
+DBSCAN and tracker stages.
+
+The input contract is stricter than the normal offline pipeline: every PCD
+must represent one registered scan and have a matching odometry row. Existing
+ten-scan aggregate exports violate the one-image/one-origin model. Even valid
+one-scan exports expose only scan timestamps, so this adaptation runs once per
+scan rather than processing points in arrival order. It does not include the
+paper's full ground-aware bounding-box region growth and is not wired into the
+live ROS node.
+
+Controlled MuJoCo tests show why it remains a research branch. A 6,000-ray
+scan detects the moving walker in 47/76 moving frames after 1.8 s and retains
+one ID, while both flat empty rooms remain clear. The moving-slope guard
+produces two false tracks, however, and increasing the stationary-map radius
+until that guard clears removes the low hazard and most walker evidence.
+Increasing density to 24,000 rays gives only one more walker observation and
+introduces false tracks in the moving empty room. This is a detector-level
+ambiguity, not a DBSCAN density shortage that can be tuned away safely.
+
+Use `evaluation/compare_multi_depth_detector.py` for recorded-session
+screening and the Mid-360 simulator's `--multi-depth-events` option for
+labelled scenario scores. Keep this mode disconnected from response and
+actuation.
 
 ### Experimental free-space history
 

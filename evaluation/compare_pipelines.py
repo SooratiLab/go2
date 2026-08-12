@@ -94,6 +94,21 @@ def parse_args():
                          help="Disable the odometry-referenced visibility gate (range_image.py) "
                               "-- useful for reproducing the moving-sensor false-positive problem "
                               "it fixes, for comparison")
+    parser.add_argument(
+        "--point-to-plane", action="store_true",
+        help="Enable experimental local-surface candidate rejection")
+    parser.add_argument(
+        "--surface-neighbor-count", type=int,
+        default=PipelineParams.surface_neighbor_count,
+        help="Previous-frame neighbours per local plane (default: %(default)s)")
+    parser.add_argument(
+        "--surface-max-neighbor-distance", type=float,
+        default=PipelineParams.surface_max_neighbor_distance,
+        help="Maximum plane-support radius in metres (default: %(default)s)")
+    parser.add_argument(
+        "--surface-max-roughness", type=float,
+        default=PipelineParams.surface_max_roughness,
+        help="Maximum RMS plane roughness in metres (default: %(default)s)")
     return parser.parse_args()
 
 
@@ -107,6 +122,10 @@ def params_from_args(args) -> PipelineParams:
         z_max=args.z_max,
         min_hits=args.min_hits,
         use_visibility_gate=not args.no_visibility_gate,
+        use_point_to_plane=args.point_to_plane,
+        surface_neighbor_count=args.surface_neighbor_count,
+        surface_max_neighbor_distance=args.surface_max_neighbor_distance,
+        surface_max_roughness=args.surface_max_roughness,
     )
 
 
@@ -370,7 +389,8 @@ def main():
           f"(eps={params.cluster_eps} min_points={params.cluster_min_points} "
           f"min_cluster_height={params.min_cluster_height} "
           f"threshold={params.change_threshold} z_max={params.z_max} "
-          f"min_hits={params.min_hits} visibility_gate={params.use_visibility_gate})")
+          f"min_hits={params.min_hits} visibility_gate={params.use_visibility_gate} "
+          f"point_to_plane={params.use_point_to_plane})")
     track_rows, frame_summaries = run_pipeline(args.session, params)
     current_tracks = load_current_tracks(track_rows)
 
