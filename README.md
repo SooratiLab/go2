@@ -146,7 +146,6 @@ pulling in the entire experimental stack:
 | Repository | Role | When to use it |
 |---|---|---|
 | [`go2-mid360-sim`](../go2-mid360-sim) | MuJoCo Mid-360 testbed with exact object ground truth | Primary route for repeatable perception correctness tests and scenario sweeps |
-| [`go2-ros2-gazebo-docker`](../go2-ros2-gazebo-docker) | Gazebo/ROS 2 integration environment | Exercise robot motion, topics, TF, SLAM and Nav2 without occupying a dog |
 | [`go2-provisioning`](../go2-provisioning) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
 | [`go2-control-humble`](../go2-control-humble) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
 
@@ -193,10 +192,11 @@ uv export --locked --no-dev --no-emit-project --no-hashes \
     --format requirements-txt --output-file evaluation/requirements.txt
 ```
 
-Writes a tracks CSV, a frame-by-frame gif, and (with `--kei-tracks`)
-trajectory/speed/track-count comparison plots to `output/<session>/`. See
-`evaluation/README.md` for the full option list and what each output
-actually shows.
+Writes a tracks CSV, a frame-by-frame GIF, and (with `--kei-tracks`) a
+split-screen GIF over identical point-cloud frames plus trajectory, speed, and
+track-count comparison plots under `output/<session>/`. See
+`evaluation/README.md` for the full option list and what each output actually
+shows.
 
 This only works against a session that's already been exported to PCD
 frames + a poses CSV (`data/<session>/pcd/frame_*.pcd` + `poses.csv`) --

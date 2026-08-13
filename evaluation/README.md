@@ -371,6 +371,11 @@ Always written to `--output-dir` (default `output/<session name>/`):
 
 Only written if `--kei-tracks` is given:
 
+- `pipeline_comparison.gif` -- split-screen animation of Kei's persistent
+  and singleton IDs versus the current confirmed tracks. Both sides use the
+  same exported point-cloud frame, so the visual difference comes from the
+  detector/tracker outputs rather than separate FastLIO replays or camera
+  viewpoints.
 - `trajectories.png` -- top-down path of every track, both pipelines,
   against the sensor's own path. Kei's raw single-frame noise clusters are
   drawn too (small orange `x` marks) -- seeing where they land relative to

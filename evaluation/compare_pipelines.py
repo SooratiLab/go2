@@ -21,6 +21,8 @@ kei-stuff/lidar-perception/output/):
   speed_profiles.png       speed (m/s) over time per persistent/confirmed
                             track, both pipelines
   summary.png              track-ID-count and per-track persistence bars
+  pipeline_comparison.gif  split-screen animation of both trackers over the
+                            same point-cloud frames
 
 Usage:
     python3 evaluation/compare_pipelines.py <session_dir> [options]
@@ -168,6 +170,16 @@ def load_current_tracks(track_rows):
             "speed": row["speed_m_s"], "n_points": row["n_points"], "status": row["status"],
         })
     return tracks
+
+
+def index_tracks_by_frame(tracks):
+    """Index a ``{track_id: observations}`` mapping by exported frame."""
+    by_frame = {}
+    for track_id, observations in tracks.items():
+        for observation in observations:
+            by_frame.setdefault(observation["frame"], []).append(
+                (track_id, observation))
+    return by_frame
 
 
 def load_sensor_path(poses_csv: Path):
@@ -341,10 +353,7 @@ def make_frame_comparison_gif(frame_summaries, current_tracks, session_name, out
     numeric comparison in trajectories.png/speed_profiles.png already
     covers the actual pipeline-vs-pipeline comparison.
     """
-    by_frame_tracks = {}
-    for tid, obs in current_tracks.items():
-        for o in obs:
-            by_frame_tracks.setdefault(o["frame"], []).append((tid, o))
+    by_frame_tracks = index_tracks_by_frame(current_tracks)
 
     all_points = np.concatenate([s["points"] for s in frame_summaries if len(s["points"])])
     limit = float(np.abs(all_points[:, :2]).max()) + 1.0 if len(all_points) else 8.0
@@ -378,6 +387,95 @@ def make_frame_comparison_gif(frame_summaries, current_tracks, session_name, out
     print(f"wrote {out_path}")
 
 
+def make_pipeline_comparison_gif(
+        frame_summaries, kei_persistent, kei_singleton, current_tracks,
+        session_name, out_dir, fps):
+    """Animate both tracker outputs over the identical exported PCD frames."""
+    kei_persistent_by_frame = index_tracks_by_frame(kei_persistent)
+    kei_singleton_by_frame = index_tracks_by_frame(kei_singleton)
+    current_by_frame = index_tracks_by_frame(current_tracks)
+
+    nonempty_points = [
+        summary["points"] for summary in frame_summaries
+        if len(summary["points"])
+    ]
+    all_points = np.concatenate(nonempty_points) if nonempty_points else np.empty((0, 3))
+    limit = float(np.abs(all_points[:, :2]).max()) + 1.0 if len(all_points) else 8.0
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 7), sharex=True, sharey=True)
+
+    def draw_background(ax, points):
+        if len(points):
+            ax.scatter(points[:, 0], points[:, 1], s=1, color="lightgrey", zorder=1)
+        ax.set_xlim(-limit, limit)
+        ax.set_ylim(-limit, limit)
+        ax.set_aspect("equal")
+        ax.set_xlabel("x (m)")
+        ax.grid(True, alpha=0.3)
+
+    def update(frame_index):
+        for ax in axes:
+            ax.clear()
+
+        summary = frame_summaries[frame_index]
+        frame = summary["frame"]
+        points = summary["points"]
+        for ax in axes:
+            draw_background(ax, points)
+        axes[0].set_ylabel("y (m)")
+
+        persistent = kei_persistent_by_frame.get(frame, [])
+        singletons = kei_singleton_by_frame.get(frame, [])
+        label_tracks = len(persistent) + len(singletons) <= 12
+        for track_id, observation in persistent:
+            axes[0].scatter(
+                observation["x"], observation["y"], color=KEI_COLOUR,
+                s=100, marker="o", zorder=3)
+            if label_tracks:
+                axes[0].annotate(
+                    f"track {track_id}", (observation["x"], observation["y"]),
+                    color=KEI_COLOUR, fontsize=8, fontweight="bold",
+                    xytext=(6, 6), textcoords="offset points")
+        for track_id, observation in singletons:
+            axes[0].scatter(
+                observation["x"], observation["y"], color="orange",
+                s=85, marker="x", linewidths=2, zorder=3)
+            if label_tracks:
+                axes[0].annotate(
+                    f"singleton {track_id}",
+                    (observation["x"], observation["y"]), color="darkorange",
+                    fontsize=7, xytext=(6, 6), textcoords="offset points")
+
+        current = current_by_frame.get(frame, [])
+        for track_id, observation in current:
+            marker = "o" if observation["status"] != "coasting" else "x"
+            axes[1].scatter(
+                observation["x"], observation["y"], color=CURRENT_COLOUR,
+                s=110, marker=marker, zorder=3)
+            axes[1].annotate(
+                f"track {track_id}\n{observation['speed']:.2f} m/s",
+                (observation["x"], observation["y"]), color=CURRENT_COLOUR,
+                fontsize=8, fontweight="bold", xytext=(6, 6),
+                textcoords="offset points")
+
+        axes[0].set_title(
+            "Kei's offline pipeline\n"
+            f"{len(kei_persistent)} persistent + {len(kei_singleton)} singleton IDs overall")
+        axes[1].set_title(
+            "Current pipeline\n"
+            f"{len(current_tracks)} confirmed IDs overall")
+        fig.suptitle(
+            f"{session_name} -- identical input -- frame {frame}",
+            fontsize=13, fontweight="bold")
+
+    anim = animation.FuncAnimation(
+        fig, update, frames=len(frame_summaries), interval=1000 / fps)
+    out_path = out_dir / "pipeline_comparison.gif"
+    anim.save(out_path, writer="pillow", fps=fps)
+    plt.close(fig)
+    print(f"wrote {out_path}")
+
+
 def main():
     args = parse_args()
     session_name = args.session.name
@@ -399,8 +497,10 @@ def main():
     print(f"wrote {tracks_csv_path} ({len(track_rows)} rows, "
           f"{len(current_tracks)} confirmed track(s))")
 
+    kei_tracks = None
     if args.kei_tracks:
         kei_persistent, kei_singleton = load_kei_tracks(args.kei_tracks)
+        kei_tracks = (kei_persistent, kei_singleton)
         sensor_path = load_sensor_path(args.session / "poses.csv")
         if len(sensor_path) == 0:
             print(f"note: {args.session}/poses.csv has no rows -- this export has no odometry "
@@ -421,8 +521,12 @@ def main():
 
     if not args.no_gif:
         make_frame_comparison_gif(frame_summaries, current_tracks, session_name, out_dir, args.gif_fps)
+        if kei_tracks:
+            make_pipeline_comparison_gif(
+                frame_summaries, *kei_tracks, current_tracks,
+                session_name, out_dir, args.gif_fps)
     else:
-        print("--no-gif given -- skipping frame_comparison.gif")
+        print("--no-gif given -- skipping frame_comparison.gif and pipeline_comparison.gif")
 
 
 if __name__ == "__main__":
