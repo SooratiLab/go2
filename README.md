@@ -21,11 +21,6 @@ checked selectively on Dog 2 without making scarce hardware time the main test
 loop. Live two-dog experiments are deferred because Dog 1 cannot currently be
 scheduled consistently.
 
-The sibling [`go2-ros2-gazebo-docker`](../go2-ros2-gazebo-docker) project has a
-different role: it checks ROS 2, TF, locomotion, SLAM and Nav2 integration.
-This repository remains focused on Mid-360 perception accuracy and controlled
-ground truth.
-
 ## Verified baseline
 
 The `stationary_walker` scenario contains a static sensor and one capsule that
