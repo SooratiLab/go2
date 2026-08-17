@@ -49,6 +49,7 @@ working tree:
 ```bash
 git clone --filter=blob:none --sparse https://github.com/SooratiLab/go2.git
 cd go2
+git sparse-checkout init --cone
 git sparse-checkout set docs provisioning
 ```
 
