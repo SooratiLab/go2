@@ -3,7 +3,7 @@
 track_fusion.py -- fuse two dogs' independently-tracked objects into one
 shared-frame track log, instead of merging raw point clouds.
 
-Point-cloud-level merging (kei-stuff/lidar-perception/scripts/icp_merge.py,
+Point-cloud-level merging (the earlier lidar-perception project's icp_merge.py and
 merge_with_prior.py) was tried on real two-dog field data and didn't work
 reliably: each dog's FastLIO runs in its own unregistered world frame,
 overlap between what the two dogs actually see is often low, and FastLIO's
@@ -77,7 +77,7 @@ def build_transform(x_m: float, y_m: float, z_m: float, yaw_deg: float) -> np.nd
     """
     4x4 homogeneous transform, translation in METRES.
 
-    kei-stuff/lidar-perception/scripts/merge_with_prior.py's build_transform
+    lidar-perception's merge_with_prior.py build_transform
     takes millimetres, matching the PCD files it operates on -- this
     module never touches a PCD file, only perception/tracking.py's
     metre-based track centroids, so there is no millimetre convention to
@@ -234,7 +234,7 @@ def refit_transform(matched_position_pairs: list) -> np.ndarray:
 
     Restricted to yaw because both dogs are assumed deployed on roughly
     level ground -- the same assumption
-    kei-stuff/lidar-perception/scripts/merge_with_prior.py's
+    lidar-perception's merge_with_prior.py
     rotation_matrix_zyx docstring makes for point-cloud priors ("for
     typical level-ground deployments, only yaw matters"), carried over
     here. The horizontal (x, y) component is solved via 2D Kabsch/Umeyama

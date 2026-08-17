@@ -8,3 +8,4 @@ artifacts/
 # Local working context is intentionally not published.
 /*.md
 !/README.md
+!/AGENTS.md

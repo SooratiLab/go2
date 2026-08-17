@@ -1,6 +1,7 @@
 # perception
 
-Live/online counterpart to `kei-stuff/lidar-perception/scripts/track_motion.py`.
+Live/online counterpart to `track_motion.py` from the earlier
+`lidar-perception` project.
 That script batch-processes a folder of pre-exported PCD files; this
 subscribes to FastLIO's `/cloud_registered` and `/Odometry` directly and
 runs the same accumulate -> diff -> cluster pipeline as each message
@@ -623,8 +624,8 @@ shows up as widespread spurious "moved" points across the whole scene, not
 just at the person's location -- this is a plausible mechanism, not
 independently confirmed against FastLIO's internal state, since no ground
 truth pose is available for this session. Either way, this was on top of the
-already-documented issue (Kei's handover,
-`kei-stuff/Multi-LiDAR Sensing.pdf`) that a moving sensor's own field of
+already-documented issue in the `lidar-perception` handover: a
+moving sensor's own field of
 view changing between frames makes newly-visible static geometry
 indistinguishable from a moving object, since the change detector only
 asks "was there a point near here in the previous frame," not "could this
@@ -791,8 +792,8 @@ non-overlapping defaults, as they were here.
 
 ## Outdoor deployment session: a data-quality finding, not a clean test
 
-`kei-stuff/ros2-go2/bag/2026-05-08_12_10_dog_2_outdoor_deployment` is the
-largest recorded session (842 MB) and the only outdoor one with the kind
+The `2026-05-08_12_10_dog_2_outdoor_deployment` bag documented by `ros2-go2` is the largest
+recorded session (842 MB) and the only outdoor one with the kind
 of scene this pipeline eventually needs to handle in the field (per the
 handover's artefact catalogue: two walkers and a cyclist, dog 2). It
 hadn't been tested against any version of this pipeline yet, so it was a
@@ -802,7 +803,7 @@ recording itself, not the tracker.
 **The bag was missing its `metadata.yaml`** -- `ros2 bag play` can't open
 a bag without one. `ros2 bag reindex <bag_dir>` (works directly against
 the `.db3`, ROS 2 Humble) reconstructed it on a scratch copy without
-touching the original file under `kei-stuff/`.
+touching the original recording.
 
 **LiDAR data only covers the first ~186 s of a ~1724 s (28.7-minute)
 recording** -- confirmed directly from the bag's own message timestamps,
@@ -933,7 +934,6 @@ and a bag replay together:
 cd ../docker
 cp .env.example .env
 # edit .env: set BAG_PATH to a directory containing metadata.yaml + a .db3
-# (e.g. kei-stuff/ros2-go2/bag/dog1/2026-05-12_16_21_soton_indoor)
 docker compose --profile replay up
 ```
 
@@ -953,7 +953,7 @@ docker run -d --rm --name perception --network host \
 
 # 3. Whatever's standing in for the sensor -- a bag, for now:
 docker run --rm --network host \
-    -v <path-to-a-kei-stuff-bag-directory>:/bag:rw \
+    -v /path/to/rosbag-directory:/bag:rw \
     go2-lidar-humble:latest bash -c "ros2 bag play /bag"
 ```
 
@@ -973,8 +973,8 @@ output frame) if running with a display available.
 
 ## What's verified vs still open
 
-**Verified**, against `kei-stuff/ros2-go2/bag/dog1/2026-05-12_16_21_soton_indoor`
-(the same session Kei's handover reports "2 real tracks detected" on,
+**Verified**, against the `soton_indoor` recording documented by
+`ros2-go2` (the same session Kei's handover reports "2 real tracks detected" on,
 stationary Dog 1, person walking past), rerun after the tracking rewrite
 above (`docker compose --profile replay up`, image already built from an
 earlier session so this ran off cache -- log excerpt kept here rather than

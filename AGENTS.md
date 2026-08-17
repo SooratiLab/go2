@@ -24,7 +24,9 @@
 
 - Write public documentation for a fresh clone. Local sibling paths may appear
   only as clearly labelled user-supplied examples, never as assumed content.
-- Refer to external projects by repository name and permanent public URL.
+- Refer to external projects by repository name and permanent public URL when
+  one is available. Name non-public inherited work without implying that a
+  reader can clone it.
 - Explain whether evidence came from hardware, recorded replay, simulation, or
   implementation-only checks.
 - Keep the root README as a project map. Put setup, operation, and detailed
@@ -36,10 +38,10 @@
 
 - Run the smallest relevant test while iterating, then the component's full
   maintained suite before finishing.
+- Run `python3 scripts/check_docs.py` after editing public Markdown.
 - Preserve units and coordinate frames at every LiDAR data boundary. Point
   clouds may use millimetres while ROS poses use metres.
 - Do not weaken a reviewed simulation acceptance threshold to make a failing
   scenario pass. Record negative experimental results accurately.
 - Do not commit bags, point-cloud exports, audit artifacts, credentials,
   virtual environments, build output, or machine-specific configuration.
-

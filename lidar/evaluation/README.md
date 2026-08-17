@@ -1,7 +1,7 @@
 # evaluation
 
-Visual and numeric comparison between Kei's offline `track_motion.py`
-pipeline (`kei-stuff/lidar-perception/scripts/`) and the current
+Visual and numeric comparison between Kei's offline `track_motion.py` pipeline
+from the earlier `lidar-perception` project and the current
 `perception/tracking.py` pipeline, run against the same exported LiDAR
 sessions. Answers a specific question the rest of this repo's testing
 doesn't: not just "does the new pipeline still find the known-good real
@@ -315,24 +315,23 @@ timing checks on the deployment hardware.
 
 ## Usage
 
-Needs a session directory (under `data/`) containing `pcd/frame_*.pcd` and
-`poses.csv`, matching `export_fastlio.py`'s own output layout exactly --
-copy one over from `kei-stuff/lidar-perception/data/<session>/` if it
-isn't already in `data/`. From the repository root, create the locked
+Needs a session directory containing `pcd/frame_*.pcd` and `poses.csv`,
+matching `export_fastlio.py`'s output layout exactly. Recorded sessions and
+generated reference tracks are not included. From `lidar/`, create the locked
 ROS-free environment once with `uv sync --locked`. Run the commands below
 through `uv run --locked` so they cannot silently update the lock.
 
 ```bash
 # current pipeline only, no reference to compare against
-uv run --locked python evaluation/compare_pipelines.py data/2026-05-13_dds_test_dog1
+uv run --locked python evaluation/compare_pipelines.py /path/to/exported-session
 
-# full comparison against Kei's own track_motion.py output for the same session
-uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
-    --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/soton_indoor_dog1_tracks.csv
+# full comparison against track_motion.py output for the same session
+uv run --locked python evaluation/compare_pipelines.py /path/to/exported-session \
+    --kei-tracks /path/to/reference_tracks.csv
 
 # re-tune a parameter and skip the gif (the slowest step) while iterating
-uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_fallback_dog1 \
-    --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/fallback_dog1_tracks.csv \
+uv run --locked python evaluation/compare_pipelines.py /path/to/exported-session \
+    --kei-tracks /path/to/reference_tracks.csv \
     --min-hits 3 --no-gif
 ```
 

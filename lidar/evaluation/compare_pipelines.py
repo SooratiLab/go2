@@ -13,9 +13,8 @@ Always produces (under --output-dir, default output/<session name>/):
   frame_comparison.gif     top-down point cloud per frame with the current
                             pipeline's active track centroids overlaid
 
-Only produced if --kei-tracks is given (a *_tracks.csv from Kei's own
-track_motion.py run against the same session, found under
-kei-stuff/lidar-perception/output/):
+Only produced if --kei-tracks is given (a *_tracks.csv from Kei's
+track_motion.py run against the same session):
   trajectories.png         top-down path of every track, both pipelines,
                             against the sensor's own path
   speed_profiles.png       speed (m/s) over time per persistent/confirmed
@@ -32,12 +31,12 @@ Examples:
     python3 evaluation/compare_pipelines.py data/2026-05-13_dds_test_dog1
 
     # full comparison against Kei's reference run
-    python3 evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \\
-        --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/soton_indoor_dog1_tracks.csv
+    python3 evaluation/compare_pipelines.py /path/to/exported-session \\
+        --kei-tracks /path/to/reference_tracks.csv
 
     # re-tune a parameter and skip the (slower) gif while iterating
-    python3 evaluation/compare_pipelines.py data/2026-05-12_fallback_dog1 \\
-        --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/fallback_dog1_tracks.csv \\
+    python3 evaluation/compare_pipelines.py /path/to/exported-session \\
+        --kei-tracks /path/to/reference_tracks.csv \\
         --min-hits 3 --no-gif
 """
 import argparse

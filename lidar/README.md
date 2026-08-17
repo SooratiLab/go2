@@ -1,14 +1,14 @@
-# lidar-work-ramis
+# Go2 LiDAR perception
 
-LiDAR work by Ramis Bhatty (rb3g23), continuing from Kei Kheng Tan's
-[lidar-perception](https://github.com/SooratiLab/lidar-perception.git) and
-[ros2-go2](https://github.com/SooratiLab/ros2-go2.git) repos. Part of a 10
-week Summer Internship at the University of Southampton, supervised by
-Dr. Mohammad Soorati.
+LiDAR work by Ramis Bhatty (rb3g23), continuing from Kei Kheng Tan's earlier
+`lidar-perception` and `ros2-go2` lab projects. Part of a 10-week summer
+internship at the University of Southampton, supervised by Dr. Mohammad
+Soorati.
 
 Research papers, algorithms, scientific software, standards, and inherited
 project work are attributed alongside the relevant implementation and
-discussion, including how each source relates to the code used here.
+discussion, including how each source relates to the code used here. See
+[`CITATIONS.md`](CITATIONS.md) for the consolidated reference list.
 
 ## Background
 
@@ -19,7 +19,7 @@ the bag through FastLIO and runs a Python/Open3D pipeline for detection,
 tracking, and rendering. Full detail on that pipeline lives in the two
 repos above.
 
-This repo continues that work in two directions:
+This project continues that work in two directions:
 
 1. **Moving the ROS stack to ROS 2 Humble** with a reproducible Docker
    build, replacing the manual multi-repo build-and-patch process in
@@ -131,29 +131,20 @@ carefully gated JetPack 6 pilot.
   correctly-uncorresponded single-dog tracks. See `merge/README.md` for
   the full result and honest caveats -- one validated session is a real
   result, not a systematic one.
-- **[`../presentation-reports/`](../presentation-reports)** -- workspace-level,
-  Overleaf-compatible Beamer supervisor presentation, technical handover and
-  speaker notes spanning all five internship repositories. The documents
-  separate live hardware, recorded-data replay, simulation, and
-  implementation-only evidence so open physical validation is not presented
-  as complete.
+## Related projects
 
-## Related repositories
+The monorepo keeps each part independently usable:
 
-The work is split into small repositories so each part can be reused without
-pulling in the entire experimental stack:
-
-| Repository | Role | When to use it |
+| Project | Role | When to use it |
 |---|---|---|
-| [`go2-mid360-sim`](../go2-mid360-sim) | MuJoCo Mid-360 testbed with exact object ground truth | Primary route for repeatable perception correctness tests and scenario sweeps |
-| [`go2-provisioning`](../go2-provisioning) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
-| [`go2-control-humble`](../go2-control-humble) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
+| [`simulation`](../simulation/) | MuJoCo Mid-360 testbed with exact object ground truth | Repeatable perception correctness tests and scenario sweeps |
+| [`provisioning`](../provisioning/) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
+| [`control`](../control/) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
 
-The two simulators are complementary. MuJoCo gives controlled LiDAR scenes and
-ground truth for algorithm scoring, while Gazebo exercises the wider ROS and
-navigation system. Provisioning owns machine state and recovery; control owns
-the final robot-facing safety boundary. Neither support repository is required
-for offline evaluation.
+Simulation provides controlled LiDAR scenes and ground truth for algorithm
+scoring. Provisioning owns machine state and recovery; control owns the final
+robot-facing safety boundary. None of these supporting projects is required for
+offline evaluation.
 
 ## Usage
 
@@ -175,10 +166,12 @@ PCD frames + poses CSV.
 ```bash
 uv sync --locked
 
-# a session already lives under data/ -- see evaluation/README.md for
-# which ones and where they came from
-uv run --locked python evaluation/compare_pipelines.py data/2026-05-12_soton_indoor_dog1 \
-    --kei-tracks ../kei-stuff/lidar-perception/output/2026-05-12_indoor/soton_indoor_dog1_tracks.csv
+# DATASET is an exported session containing pcd/ and poses.csv.
+uv run --locked python evaluation/compare_pipelines.py /path/to/DATASET
+
+# Add a reference CSV exported by the inherited pipeline when available.
+uv run --locked python evaluation/compare_pipelines.py /path/to/DATASET \
+    --kei-tracks /path/to/lidar-perception/output/session_tracks.csv
 ```
 
 `uv.lock` is the source of truth for this ROS-free environment. For systems
@@ -198,12 +191,12 @@ track-count comparison plots under `output/<session>/`. See
 `evaluation/README.md` for the full option list and what each output actually
 shows.
 
-This only works against a session that's already been exported to PCD
-frames + a poses CSV (`data/<session>/pcd/frame_*.pcd` + `poses.csv`) --
-a handful of Kei's sessions already are, copied in from
-`kei-stuff/lidar-perception/data/`. Turning a *new* raw bag into that
-format no longer needs Kei's original WSL2/Jazzy detour -- see `export/`
-above and its `README.md`:
+Recorded bags, exported point clouds, and generated reference tracks are not
+included in this repository. The offline evaluator expects PCD frames and a
+poses CSV (`<session>/pcd/frame_*.pcd` and `<session>/poses.csv`). Reference
+tracks from the inherited pipeline are optional and must be supplied separately.
+Turning a new raw bag into the required format no longer needs the inherited
+WSL2/Jazzy workflow; use the local [`export`](export/) project instead:
 
 ```bash
 cd docker

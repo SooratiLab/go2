@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +19,22 @@ assert SPEC is not None and SPEC.loader is not None
 readiness = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = readiness
 SPEC.loader.exec_module(readiness)
+
+
+class ArgumentTests(unittest.TestCase):
+    def test_source_checkout_is_explicit(self) -> None:
+        arguments = [
+            "check_jetpack_readiness.py",
+            "--dog",
+            "dog2",
+            "--release",
+            "6.2.2",
+        ]
+        with patch.object(sys, "argv", arguments):
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    readiness.parse_args()
+        self.assertEqual(error.exception.code, 2)
 
 
 class ManifestTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 """
 session_io.py -- writers for the exported session layout.
 
-The PCD/poses layout must stay byte-compatible with lidar-work-ramis's
+The PCD/poses layout must stay byte-compatible with the Go2 LiDAR project's
 export/export_fastlio.py output, because the whole point of this export is
 that lidar-work's evaluation/offline_pipeline.run_pipeline() consumes it
 unmodified:

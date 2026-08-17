@@ -14,8 +14,8 @@ a prerequisite.
 
 ## Why track-level, not point-cloud-level
 
-Kei's handover (`kei-stuff/lidar-perception/Multi-LiDAR Sensing.pdf`)
-already tried point-cloud merging (`icp_merge.py`'s FPFH+RANSAC,
+The handover for the earlier `lidar-perception` project already documented
+point-cloud merging (`icp_merge.py`'s FPFH+RANSAC,
 `merge_with_prior.py`'s ICP-with-prior) on real two-dog field data and it
 didn't work reliably, for three compounding reasons: each dog's FastLIO
 runs in its own unregistered world frame with no shared reference or

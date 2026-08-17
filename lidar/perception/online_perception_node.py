@@ -4,8 +4,8 @@ online_perception_node.py -- live frame-to-frame motion detection and
 centroid tracking on FastLIO's /cloud_registered + /Odometry, without going
 through PCD files on disk first.
 
-This is the streaming counterpart to
-lidar-perception/scripts/track_motion.py in kei-stuff. The detection side
+This is the streaming counterpart to the earlier lidar-perception project's
+track_motion.py. The detection side
 of that pipeline is unchanged here -- accumulate scans into fixed-duration
 frames, diff consecutive frames, DBSCAN the moved points. The tracking side
 has moved on from that script's greedy nearest-centroid matching: this node
@@ -18,7 +18,7 @@ for the point cloud parsing/downsampling this feeds off.
 Coordinate units: metres throughout, matching ROS conventions and FastLIO's
 own /cloud_registered and /Odometry output directly. This deliberately does
 NOT convert to millimetres the way the offline pipeline's PCD files do (see
-export_fastlio.py in kei-stuff) -- there's no PCD file in this path to match
+export_fastlio.py in ros2-go2) -- there is no PCD file in this path to match
 units with, so there's no reason to introduce that convention here. Every
 distance parameter below (voxel size, thresholds, etc.) is in metres, every
 Kalman noise parameter documents its own units.
@@ -394,8 +394,8 @@ from visualization_msgs.msg import Marker, MarkerArray
 # Explicit sys.path insert (rather than relying on the script's directory
 # already being first on sys.path) so this still works if the node is ever
 # launched via `python3 -m` or an entry point instead of run as a plain
-# script, matching the same defensive pattern kei-stuff/lidar-perception/
-# scripts already uses for its own local imports.
+# script, matching the same defensive pattern the inherited
+# lidar-perception scripts use for local imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pointcloud import pointcloud2_to_xyz, voxel_downsample
 from tracking import (CentroidTracker, cluster_moved_points,

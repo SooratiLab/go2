@@ -95,8 +95,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--source",
         type=Path,
-        default=readiness.PROJECT_ROOT.parent / "unitree-jetpack",
-        help="unitree-jetpack checkout (default: sibling checkout)",
+        required=True,
+        help="path to a verified unitree-jetpack checkout",
     )
     return parser.parse_args()
 

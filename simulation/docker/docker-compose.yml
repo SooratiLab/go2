@@ -34,7 +34,7 @@ services:
     volumes:
       - ${SIM_SESSION_DIR:-../data/docker_run}:/data/session:ro
       - ${SIM_OUTPUT_DIR:-../output/docker_run}:/output
-      - ${LIDAR_WORK_PATH:-../../lidar-work-ramis}:/opt/lidar-work:ro
+      - ${LIDAR_WORK_PATH:-../../lidar}:/opt/lidar-work:ro
     profiles: ["score"]
 
   matrix:
@@ -57,5 +57,5 @@ services:
     volumes:
       - ${SIM_MATRIX_SESSION_ROOT:-../data/matrix}:/data
       - ${SIM_MATRIX_OUTPUT_ROOT:-../output/matrix}:/output
-      - ${LIDAR_WORK_PATH:-../../lidar-work-ramis}:/opt/lidar-work:ro
+      - ${LIDAR_WORK_PATH:-../../lidar}:/opt/lidar-work:ro
     profiles: ["matrix"]

@@ -52,12 +52,12 @@ Run the offline gate as a regular user from this repository:
 python3 scripts/check_jetpack_readiness.py \
   --dog dog2 \
   --release 6.2.2 \
-  --source ../unitree-jetpack
+  --source /path/to/unitree-jetpack
 ```
 
 The validator reads files and Git metadata directly. It does not source the
-upstream shell script, contact a dog or invoke NVIDIA tools. It verifies cached
-NVIDIA archives in `../unitree-jetpack/downloads/6.2.2/` before permitting BSP
+upstream shell script, contact a dog, or invoke NVIDIA tools. It verifies the
+cached NVIDIA archives in the selected checkout before permitting BSP
 initialization and refuses a recovery-mode USB device during this offline
 phase.
 
@@ -67,7 +67,7 @@ unidentified tarballs into it:
 ```bash
 python3 scripts/cache_jetpack_archives.py \
   --release 6.2.2 \
-  --source ../unitree-jetpack
+  --source /path/to/unitree-jetpack
 ```
 
 The helper resumes into `.partial` files, accepts downloads only from NVIDIA,

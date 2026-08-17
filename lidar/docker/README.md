@@ -213,8 +213,8 @@ on the **Jetson**, not on the laptop:
 
 ```bash
 cd ~
-git clone https://github.com/SooratiLab/lidar-work-ramis.git
-cd ~/lidar-work-ramis
+git clone https://github.com/SooratiLab/go2.git
+cd ~/go2
 git switch main
 git pull --ff-only origin main
 git status --short
@@ -275,7 +275,7 @@ Configure the physical sensor. Do not copy another dog's `.env` without
 checking the address.
 
 ```bash
-cd ~/lidar-work-ramis/docker
+cd ~/go2/lidar/docker
 cp .env.example .env
 nano .env                       # set LIVOX_LIDAR_IP; host IP is normally unchanged
 
@@ -447,7 +447,7 @@ Use a fresh name for each take. The following commands start only the raw bag
 recorder; the hardware profile should already be healthy and running:
 
 ```bash
-cd ~/lidar-work-ramis/docker
+cd ~/go2/lidar/docker
 RUN_NAME=20260807-dog2-stationary-empty-r01
 mkdir -p /home/unitree/lidar-bags
 
@@ -465,7 +465,7 @@ window. Its output belongs beside the bag evidence, but it is not itself a
 rosbag:
 
 ```bash
-cd ~/lidar-work-ramis/docker
+cd ~/go2/lidar/docker
 RUN_NAME=20260807-dog2-stationary-empty-r01
 python3 benchmark_live.py --profile hardware --duration 300 \
   --output "benchmark-$RUN_NAME"
@@ -476,7 +476,7 @@ Stop the recorder gracefully after the benchmark finishes. Do not use
 `metadata.yaml`.
 
 ```bash
-cd ~/lidar-work-ramis/docker
+cd ~/go2/lidar/docker
 RUN_NAME=20260807-dog2-stationary-empty-r01
 docker compose --profile record stop -t 30 recorder
 docker compose --profile record rm -f recorder
@@ -544,7 +544,7 @@ containers. Copy benchmark directories to the laptop before leaving the lab;
 run this on the laptop while a working SSH route is available:
 
 ```bash
-scp -r unitree@<jetson-ip>:~/lidar-work-ramis/docker/benchmark-20260721-dog1-* .
+scp -r unitree@<jetson-ip>:~/go2/lidar/docker/benchmark-20260721-dog1-* .
 ```
 
 `restart: unless-stopped` is useful after a process crash, but also means the
@@ -591,9 +591,9 @@ Do not begin the moving benchmark until every earlier gate is true:
 - [ ] The controller, operator, clear test area, battery, disk space, and cooling are ready.
 - [ ] A short stationary-with-walker run produces plausible output before the dog moves.
 
-No sensor to test against? `.env` also takes a `BAG_PATH` (a directory with
-`metadata.yaml` + a `.db3` file, e.g. one of Kei's recordings under
-`kei-stuff/ros2-go2/bag/`) for the `replay` profile:
+No sensor to test against? `.env` also takes a `BAG_PATH`, a user-supplied
+directory containing `metadata.yaml` and a `.db3` file, for the `replay`
+profile. Recorded bags are not included in this repository:
 
 ```bash
 docker compose --profile replay up

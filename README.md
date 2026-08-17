@@ -73,8 +73,8 @@ Run checks from the project being changed:
 (cd provisioning && scripts/check)
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
+python3 scripts/check_docs.py
 ```
 
 Some integration checks build containers or process recorded data and are
 documented in the relevant project README.
-

@@ -3,7 +3,7 @@ tracking.py -- clustering and frame-to-frame centroid tracking for the
 online perception node.
 
 This replaces the greedy nearest-centroid matching the offline pipeline
-(kei-stuff/lidar-perception/scripts/track_motion.py) used, and that this
+(the earlier lidar-perception project's track_motion.py) used, and that this
 node originally ported unchanged, with:
 
   - globally-optimal assignment (Hungarian algorithm) between predicted

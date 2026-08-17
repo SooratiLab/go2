@@ -78,13 +78,19 @@ jetpack/releases/
 
 The carrier-specific image source is maintained separately in
 [`legion1581/unitree-jetpack`](https://github.com/legion1581/unitree-jetpack).
-Keep it as a sibling checkout rather than copying its destructive executor into
-this repository. Verify the selected source, host and dog policy without
-running any upstream code:
+Keep it in a separate checkout rather than copying its destructive executor
+into this repository. Pass its path explicitly so a provisioning command
+cannot select an unrelated directory by convention. Verify the selected
+source, host, and dog policy without running any upstream code:
 
 ```bash
-python3 scripts/cache_jetpack_archives.py --release 6.2.2
-python3 scripts/check_jetpack_readiness.py --dog dog2 --release 6.2.2
+python3 scripts/cache_jetpack_archives.py \
+  --release 6.2.2 \
+  --source /path/to/unitree-jetpack
+python3 scripts/check_jetpack_readiness.py \
+  --dog dog2 \
+  --release 6.2.2 \
+  --source /path/to/unitree-jetpack
 ```
 
 Both commands must run as a regular user. The cache helper validates the

@@ -1,8 +1,8 @@
 """
-score_session.py -- run lidar-work's actual tracking pipeline against a
+score_session.py -- run the Go2 LiDAR tracking pipeline against a
 sim-exported session and score the result against ground truth.
 
-The pipeline under test is imported from a lidar-work-ramis checkout
+The pipeline under test is imported from the monorepo's lidar directory
 (never copied): its evaluation/offline_pipeline.run_pipeline() replays an
 exported session through perception/tracking.py's real clustering/tracking
 code, which has no rclpy dependency. This script adds the ground-truth
@@ -46,11 +46,11 @@ def find_lidar_work(explicit):
         return Path(env)
     here = Path(__file__).resolve().parent
     for candidate in (Path('/opt/lidar-work'),
-                      here.parent.parent / 'lidar-work-ramis'):
+                      here.parent.parent / 'lidar'):
         if (candidate / 'evaluation' / 'offline_pipeline.py').exists():
             return candidate
     raise SystemExit(
-        "could not locate lidar-work-ramis; pass --lidar-work or set "
+        "could not locate the Go2 LiDAR project; pass --lidar-work or set "
         "LIDAR_WORK_PATH")
 
 
@@ -59,8 +59,8 @@ def main():
     parser.add_argument('session_dir', help='sim-exported session directory')
     parser.add_argument(
         '--lidar-work', default=None,
-        help='path to the lidar-work-ramis checkout (default: '
-             'LIDAR_WORK_PATH, /opt/lidar-work, or the sibling directory)')
+        help='path to the Go2 LiDAR project (default: LIDAR_WORK_PATH, '
+             '/opt/lidar-work, or the monorepo lidar directory)')
     parser.add_argument(
         '--max-match', type=float, default=1.0,
         help='planar distance gate (m) for associating a track row to a '

@@ -79,8 +79,8 @@ def build_parser(repo):
         '--output-root', default=str(repo / 'output' / 'matrix'),
         help='directory for per-scenario metrics and matrix_summary.json')
     parser.add_argument(
-        '--lidar-work', default=str(repo.parent / 'lidar-work-ramis'),
-        help='path to the lidar-work-ramis checkout')
+        '--lidar-work', default=str(repo.parent / 'lidar'),
+        help='path to the Go2 LiDAR project')
     parser.add_argument(
         '--overwrite', action='store_true',
         help='replace existing generated scenario sessions')

@@ -9,14 +9,14 @@ this repository. It deliberately excludes LiDAR processing, SLAM,
 navigation, GUI tools, computer vision and generic PyPI machine-learning
 dependencies.
 
-## When this repository is useful
+## When this project is useful
 
 This is an optional robot-facing boundary, not a prerequisite for offline
 evaluation, MuJoCo/Gazebo simulation or read-only perception. It becomes useful
 when LiDAR, navigation and other independent components can all request a stop:
 each producer publishes its own Boolean decision, this project arbitrates those
 decisions, and only one adapter knows how to form Unitree commands. That keeps
-hardware command details out of the algorithm repositories and prevents one
+hardware command details out of the algorithm projects and prevents one
 producer from accidentally clearing another producer's request.
 
 The boundary and dry-run behaviour are tested. Enabled physical `StopMove`
@@ -155,9 +155,9 @@ Boolean request only re-arms the adapter; it does not resume the robot.
 
 ## Using this with other ROS 2 projects
 
-This repository is intended to remain independently cloneable. Other projects
-should integrate with it through ROS topics, not import its source tree or
-build from its Docker image.
+The `control/` directory remains independently usable within the monorepo.
+Other projects should integrate with it through ROS topics, not import its
+source tree or build from its Docker image.
 
 For two containers to communicate, configure both with:
 
@@ -177,27 +177,26 @@ The stable application-facing boundary currently consists of:
 | `/go2_control/actuation_status` | `std_msgs/String` containing JSON | output |
 | `/api/sport/request` | `unitree_api/msg/Request` | robot-facing output, enabled mode only |
 
-Keeping the repository boundary at ROS topics means a perception, navigation
-or teleoperation project can be hosted in a separate Git repository and
-referenced by its normal GitHub URL without creating a Git submodule or
-source-level dependency.
+Keeping the boundary at ROS topics allows perception, navigation, and
+teleoperation projects to evolve independently without a source-level
+dependency.
 
 Run this Compose project alongside the LiDAR, camera or navigation Compose
 project. A consumer does not need to copy this Dockerfile or use this image
 as its base. Updating the control boundary is then one deliberate image
-version change, independent of all producer repositories.
+version change, independent of all producer projects.
 
 ## Published images
 
 GitHub Actions tests every pull request and builds the image for both
 `linux/amd64` and `linux/arm64`. A push to `main` publishes `main` and
-`sha-<commit>` tags. A version tag such as `v0.1.0` additionally publishes
-`0.1.0`, `0.1` and `latest`:
+`sha-<commit>` tags when control files change. A control-scoped version tag such
+as `control-v0.2.0` additionally publishes `0.2.0`, `0.2`, and `latest`:
 
 ```bash
-git tag -a v0.1.0 -m "v0.1.0"
-git push origin v0.1.0
-docker pull ghcr.io/sooratilab/go2-control-humble:0.1.0
+git tag -a control-v0.2.0 -m "Control v0.2.0"
+git push origin control-v0.2.0
+docker pull ghcr.io/sooratilab/go2-control-humble:0.2.0
 ```
 
 The workflow uses the repository's automatically provided `GITHUB_TOKEN`;
@@ -209,7 +208,7 @@ private visibility.
 For a deployment, set `GO2_CONTROL_IMAGE` in `.env`:
 
 ```dotenv
-GO2_CONTROL_IMAGE=ghcr.io/sooratilab/go2-control-humble:0.1.0
+GO2_CONTROL_IMAGE=ghcr.io/sooratilab/go2-control-humble:0.2.0
 ```
 
 Then run `docker compose pull` followed by `docker compose up`. For robot
@@ -239,4 +238,5 @@ package sources.
 The firmware-facing ROS messages come from Unitree's official
 [`unitree_ros2`](https://github.com/unitreerobotics/unitree_ros2) project,
 licensed under BSD-3-Clause. The initial pin is
-[`668d1ec5a05d1c38d3306bdca7d59f2ba3581a88`](https://github.com/unitreerobotics/unitree_ros2/commit/668d1ec5a05d1c38d3306bdca7d59f2ba3581a88).
+`668d1ec5a05d1c38d3306bdca7d59f2ba3581a88`; verify that revision through
+Git before changing the firmware-facing message definitions.

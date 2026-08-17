@@ -10,3 +10,4 @@ output/
 # Ignore all non-readme local documentation files
 *.md
 !README.md
+!AGENTS.md

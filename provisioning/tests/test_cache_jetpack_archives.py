@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,16 @@ assert SPEC is not None and SPEC.loader is not None
 archive_cache = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = archive_cache
 SPEC.loader.exec_module(archive_cache)
+
+
+class ArgumentTests(unittest.TestCase):
+    def test_source_checkout_is_explicit(self) -> None:
+        arguments = ["cache_jetpack_archives.py", "--release", "6.2.2"]
+        with patch.object(sys, "argv", arguments):
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    archive_cache.parse_args()
+        self.assertEqual(error.exception.code, 2)
 
 
 class ArchiveCacheTests(unittest.TestCase):

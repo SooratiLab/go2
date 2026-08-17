@@ -1,7 +1,7 @@
 # export
 
-Ports `kei-stuff/ros2-go2/scripts/export_fastlio.py` into a `docker-compose`
-service alongside this repo's own containerised Humble FastLIO
+Ports the `export_fastlio.py` workflow from the earlier `ros2-go2` project into
+a `docker-compose` service alongside this project's containerised Humble FastLIO
 (`../docker/`), so turning a new bag into `../evaluation/`'s expected
 `pcd/frame_*.pcd` + `poses.csv` layout no longer needs Kei's original
 three-terminal WSL2/Jazzy workflow on a second machine/ROS distro.
@@ -100,9 +100,9 @@ avoid by handling SIGTERM differently.
 
 ## What's verified
 
-Ran the full `docker compose --profile export up` path against
-`kei-stuff/ros2-go2/bag/dog1/2026-05-12_16_21_soton_indoor` -- the same
-`soton_indoor` bag used throughout `perception/`'s and `evaluation/`'s own
+Ran the full `docker compose --profile export up` path against the inherited
+`soton_indoor` bag documented by `ros2-go2`, the same session used
+throughout `perception/`'s and `evaluation/`'s own
 testing, chosen so the result is directly comparable to the "2 tracks
 detected" result documented elsewhere in this repo rather than an
 unfamiliar session with nothing to check it against:

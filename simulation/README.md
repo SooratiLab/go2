@@ -1,10 +1,10 @@
 # Go2 Mid-360 simulation testbed
 
-MuJoCo testbed for checking the clustering and tracking algorithms in
-[`lidar-work-ramis`](../lidar-work-ramis) against scripted scenes with exact
+MuJoCo testbed for checking the clustering and tracking algorithms in the
+monorepo's [`lidar`](../lidar/) project against scripted scenes with exact
 ground truth. MuJoCo-LiDAR generates the Livox Mid-360 non-repetitive scan
 pattern, and the exporter writes the same PCD and pose layout used by
-`lidar-work-ramis/evaluation/offline_pipeline.py`.
+`lidar/evaluation/offline_pipeline.py`.
 
 The current bypass-first workflow uses perfect ground-truth registration. It
 tests point-cloud clustering, tracking, and scoring without requiring a Go2,
@@ -36,7 +36,7 @@ visible capsule surface is expected to differ from its centre-line ground
 truth.
 
 The four-scene matrix combines stationary/moving sensors with empty/walker
-scenes. Both stationary cases pass. After `lidar-work-ramis` added a 0.01 m
+scenes. Both stationary cases pass. After the LiDAR pipeline added a 0.01 m
 minimum cluster-height gate, `moving_empty` also passes with no tracks and the
 floor false positive no longer contaminates `moving_walker`. The latter still
 fails latency and observed-frame coverage: one walker ID is confirmed after
@@ -56,7 +56,7 @@ uv run python sim/mid360_sim.py export \
     --session-dir data/stationary_walker
 
 uv run python harness/score_session.py data/stationary_walker \
-    --lidar-work ../lidar-work-ramis \
+    --lidar-work ../lidar \
     --out output/stationary_walker/metrics.json
 
 uv run python -m unittest discover -s tests
@@ -220,7 +220,7 @@ recreated.
 ## Container workflow
 
 The image uses ROS 2 Humble's apt-provided NumPy, SciPy, scikit-learn, and
-matplotlib packages to match the algorithm runtime in `lidar-work-ramis`.
+matplotlib packages to match the algorithm runtime in `lidar`.
 Only the PyPI-only MuJoCo layer is installed separately.
 
 ```bash
@@ -244,7 +244,7 @@ The default export is written to `data/docker_run`; scoring writes
 ```bash
 SIM_SESSION_DIR=/absolute/path/to/session \
 SIM_OUTPUT_DIR=/absolute/path/to/output \
-LIDAR_WORK_PATH=/absolute/path/to/lidar-work-ramis \
+LIDAR_WORK_PATH=/absolute/path/to/go2/lidar \
 docker compose --profile score up
 ```
 
@@ -262,13 +262,13 @@ Each session contains:
 - `ground_truth.csv`: one exact object state per scan.
 - `scenario.json`: scenario parameters and dependency provenance.
 
-The first two files deliberately match `lidar-work-ramis` exports. The latter
+The first two files deliberately match `lidar` exports. The latter
 two add the information needed for automatic accuracy scoring.
 
 ## Planned increments
 
 The fixed matrix now covers the first ground-aware false-positive experiment in
-`lidar-work-ramis`. Scenario expansion next adds one-to-one association and
+`lidar`. Scenario expansion next adds one-to-one association and
 ID-switch scoring before crossing trajectories, varying walker speeds,
 stop-and-go motion and bounded occlusion. Richer traffic scenes can follow once
 multi-object scores are interpretable. After that, the simulator will publish

@@ -1,14 +1,20 @@
-name: Test and publish container
+name: Test and publish control container
 
 on:
   pull_request:
+    paths:
+      - "control/**"
+      - ".github/workflows/control-container.yml"
   push:
     branches: [main]
-    tags: ["v*.*.*"]
+    tags: ["control-v*.*.*"]
+    paths:
+      - "control/**"
+      - ".github/workflows/control-container.yml"
   workflow_dispatch:
 
 concurrency:
-  group: container-${{ github.workflow }}-${{ github.ref }}
+  group: control-container-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -20,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: control
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -29,7 +38,7 @@ jobs:
         with:
           python-version: "3.10"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: control/requirements-dev.txt
 
       - name: Install test dependency
         run: python -m pip install -r requirements-dev.txt
@@ -75,25 +84,25 @@ jobs:
             type=ref,event=pr
             type=raw,value=main,enable={{is_default_branch}}
             type=sha,prefix=sha-
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=match,pattern=control-v(.*),group=1
+            type=match,pattern=control-v(\d+\.\d+),group=1
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/control-v') }}
           labels: |
-            org.opencontainers.image.source=https://github.com/SooratiLab/go2-control-humble
+            org.opencontainers.image.source=https://github.com/SooratiLab/go2/tree/main/control
             org.opencontainers.image.description=Minimal ROS 2 Humble and CycloneDDS control boundary for Unitree Go2 EDU
 
       - name: Build and optionally publish image
         id: build
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        uses: docker/build-push-action@53b7df96c91d87d3ba754cc423b652a5edd6d2c # v7
         with:
-          context: .
+          context: ./control
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=control
+          cache-to: type=gha,mode=max,scope=control
           provenance: mode=max
 
       - name: Attest published image

@@ -64,6 +64,7 @@ class MatrixDensityArgumentsTest(unittest.TestCase):
         self.assertFalse(args.multi_depth_events)
         self.assertAlmostEqual(0.5, args.surface_max_neighbor_distance)
         self.assertFalse(args.include_guards)
+        self.assertEqual(self.repo.parent / 'lidar', Path(args.lidar_work))
 
     def test_density_overrides_are_parsed(self):
         args = build_parser(self.repo).parse_args([

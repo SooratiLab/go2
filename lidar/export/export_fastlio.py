@@ -3,7 +3,7 @@
 export_fastlio.py -- export FastLIO's registered clouds + odometry to PCD
 files and a poses CSV.
 
-Ported from kei-stuff/ros2-go2/scripts/export_fastlio.py. rclpy's Node/
+Ported from the earlier ros2-go2 project's export_fastlio.py. rclpy's Node/
 subscription API hasn't changed between Foxy, Humble, and Jazzy, so the
 port itself needed no ROS-version-specific changes -- what changed is how
 it's run: Kei's version was a manual step in a three-terminal WSL2/Jazzy
@@ -49,7 +49,7 @@ once one is reachable, or FastLIO running outside Docker):
 
 Notes:
     - ROS uses metres; the lidar-perception pipeline expects millimetres
-      (see kei-stuff/lidar-perception/README.md's "Important: coordinate
+      (see lidar-perception's "Important: coordinate
       units"). Point clouds are scaled x1000 before writing. Poses stay in
       metres -- they encode the robot trajectory, not point coordinates,
       and evaluation/ and perception/ both expect FastLIO's own metre
@@ -67,12 +67,29 @@ Notes:
 import argparse
 import csv
 import os
+from typing import Any
 
 import numpy as np
-import rclpy
-from rclpy.node import Node
-from sensor_msgs.msg import PointCloud2
-from nav_msgs.msg import Odometry
+
+try:
+    import rclpy
+    from rclpy.node import Node
+    from sensor_msgs.msg import PointCloud2
+    from nav_msgs.msg import Odometry
+except ModuleNotFoundError as error:
+    # The PCD conversion helpers are deliberately ROS-free and have focused
+    # tests in the locked offline environment. Keep the module importable there
+    # while refusing to construct the live exporter without ROS dependencies.
+    ROS_IMPORT_ERROR = error
+    rclpy = None
+
+    class Node:
+        pass
+
+    PointCloud2 = Any
+    Odometry = Any
+else:
+    ROS_IMPORT_ERROR = None
 
 
 # sensor_msgs/msg/PointField datatype constants -> numpy dtype characters.
@@ -236,6 +253,11 @@ class FastLIOExporter(Node):
 
 
 def main():
+    if ROS_IMPORT_ERROR is not None:
+        raise SystemExit(
+            "ROS 2 Python packages are required to run the FastLIO exporter"
+        ) from ROS_IMPORT_ERROR
+
     parser = argparse.ArgumentParser(
         description='Export FastLIO /cloud_registered to PCD files + poses CSV')
     parser.add_argument(
