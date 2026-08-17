@@ -1,0 +1,10 @@
+.env
+__pycache__/
+.pytest_cache/
+*.pyc
+artifacts/
+.vscode/
+
+# Local working context is intentionally not published.
+/*.md
+!/README.md

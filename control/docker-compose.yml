@@ -1,0 +1,76 @@
+x-go2-common: &go2-common
+  build:
+    context: .
+    args:
+      UNITREE_ROS2_COMMIT: ${UNITREE_ROS2_COMMIT:-668d1ec5a05d1c38d3306bdca7d59f2ba3581a88}
+  image: ${GO2_CONTROL_IMAGE:-go2-control-humble:latest}
+  network_mode: host
+  init: true
+  environment: &go2-environment
+    RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+    CYCLONEDDS_INTERFACE: ${CYCLONEDDS_INTERFACE:-eth0}
+
+services:
+  # Safe default: subscribe to robot state and report whether DDS traffic is
+  # arriving. This service has no Unitree command publisher.
+  state-monitor:
+    <<: *go2-common
+    container_name: go2-state-monitor
+    command:
+      - state-monitor
+      - --ros-args
+      - -p
+      - state_topic:=${GO2_STATE_TOPIC:-/lf/sportmodestate}
+      - -p
+      - message_timeout:=${STATE_MESSAGE_TIMEOUT:-3.0}
+    restart: unless-stopped
+
+  # Logical OR across configured safety sources. Missing or stale sources
+  # request a stop; every configured source must be fresh and clear before
+  # the output becomes false.
+  stop-arbiter:
+    <<: *go2-common
+    container_name: go2-stop-arbiter
+    command:
+      - stop-arbiter
+      - --ros-args
+      - -p
+      - source_topics_csv:=${STOP_SOURCE_TOPICS:-/go2_control/stop/perception}
+      - -p
+      - source_timeout:=${STOP_SOURCE_TIMEOUT:-2.5}
+      - -p
+      - output_topic:=${STOP_REQUEST_TOPIC:-/go2_control/stop_requested}
+      - -p
+      - status_topic:=${STOP_STATUS_TOPIC:-/go2_control/stop_status}
+    restart: unless-stopped
+    profiles: ["control"]
+
+  # Optional boundary from the arbiter output to Unitree StopMove. It
+  # remains a dry run unless ACTUATION_ENABLED is explicitly true.
+  stop-adapter:
+    <<: *go2-common
+    container_name: go2-stop-adapter
+    command:
+      - stop-adapter
+      - --ros-args
+      - -p
+      - enabled:=${ACTUATION_ENABLED:-false}
+      - -p
+      - stop_topic:=${STOP_REQUEST_TOPIC:-/go2_control/stop_requested}
+      - -p
+      - status_topic:=${ACTUATION_STATUS_TOPIC:-/go2_control/actuation_status}
+      - -p
+      - repeat_interval:=${STOP_REPEAT_INTERVAL:-1.0}
+      - -p
+      - request_timeout:=${STOP_REQUEST_TIMEOUT:-2.5}
+    restart: unless-stopped
+    profiles: ["control"]
+    depends_on:
+      - stop-arbiter
+
+  tools:
+    <<: *go2-common
+    container_name: go2-control-tools
+    command: ["shell", "-lc", "exec sleep infinity"]
+    profiles: ["tools"]
