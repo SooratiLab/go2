@@ -1,0 +1,46 @@
+---
+- name: Require at least one public key
+  ansible.builtin.assert:
+    that:
+      - provisioning_ssh_public_keys | length > 0
+    fail_msg: >-
+      Add one or more public keys to provisioning_ssh_public_keys in the
+      ignored inventory/group_vars/local.yml file before running this stage.
+
+- name: Check public key format
+  ansible.builtin.assert:
+    that:
+      - item is match("^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519) ")
+    fail_msg: "A provisioning_ssh_public_keys entry is not a recognised public key."
+  loop: "{{ provisioning_ssh_public_keys }}"
+  loop_control:
+    label: "{{ item.split()[0] | default('invalid key') }}"
+  no_log: true
+
+- name: Look up the provisioning account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ provisioning_user }}"
+
+- name: Record the provisioning account home
+  ansible.builtin.set_fact:
+    access_provisioning_home: "{{ ansible_facts.getent_passwd[provisioning_user][4] }}"
+
+- name: Create the SSH configuration directory
+  ansible.builtin.file:
+    path: "{{ access_provisioning_home }}/.ssh"
+    state: directory
+    owner: "{{ provisioning_user }}"
+    group: "{{ provisioning_user }}"
+    mode: "0700"
+
+- name: Add team public keys without removing existing access
+  ansible.builtin.lineinfile:
+    path: "{{ access_provisioning_home }}/.ssh/authorized_keys"
+    line: "{{ item }}"
+    create: true
+    owner: "{{ provisioning_user }}"
+    group: "{{ provisioning_user }}"
+    mode: "0600"
+  loop: "{{ provisioning_ssh_public_keys }}"
+  no_log: true

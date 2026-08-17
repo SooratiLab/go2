@@ -1,0 +1,93 @@
+---
+- name: Check required inventory values
+  ansible.builtin.assert:
+    that:
+      - desired_hostname is string
+      - desired_hostname | length > 0
+      - dog_number is integer
+      - dog_number > 0
+      - go2_internal_address is string
+      - livox_host_address is string
+      - livox_device_address is string
+      - wired_interface_candidates | length > 0
+    fail_msg: "The selected dog has incomplete provisioning inventory."
+
+- name: Check target architecture and operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == expected_architecture
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version in supported_ubuntu_versions
+    fail_msg: >-
+      Expected Ubuntu {{ supported_ubuntu_versions | join(" or ") }} on
+      {{ expected_architecture }}; found {{ ansible_facts.distribution }}
+      {{ ansible_facts.distribution_version }} on
+      {{ ansible_facts.architecture }}.
+
+- name: Check for the Jetson Linux release file
+  ansible.builtin.stat:
+    path: /etc/nv_tegra_release
+  register: preflight_l4t_release
+
+- name: Refuse a non-Jetson target
+  ansible.builtin.assert:
+    that:
+      - preflight_l4t_release.stat.isreg | default(false)
+    fail_msg: >-
+      /etc/nv_tegra_release is absent. Confirm the target is the intended
+      NVIDIA Jetson rather than another Ubuntu ARM machine.
+
+- name: Find supported wired interfaces
+  ansible.builtin.set_fact:
+    preflight_detected_wired_interfaces: >-
+      {{ wired_interface_candidates | intersect(ansible_facts.interfaces) }}
+
+- name: Require one unambiguous wired interface
+  ansible.builtin.assert:
+    that:
+      - preflight_detected_wired_interfaces | length == 1
+    fail_msg: >-
+      Expected exactly one of {{ wired_interface_candidates | join(", ") }};
+      found {{ preflight_detected_wired_interfaces | join(", ") | default("none", true) }}.
+      Record the actual interface before changing network configuration.
+
+- name: Record the selected wired interface
+  ansible.builtin.set_fact:
+    preflight_wired_interface: "{{ preflight_detected_wired_interfaces | first }}"
+
+- name: Find the root filesystem
+  ansible.builtin.set_fact:
+    preflight_root_mounts: >-
+      {{ ansible_facts.mounts | selectattr("mount", "equalto", "/") | list }}
+
+- name: Check available root filesystem space
+  ansible.builtin.assert:
+    that:
+      - preflight_root_mounts | length == 1
+      - (preflight_root_mounts | first).size_available
+        >= minimum_root_free_bytes
+    fail_msg: >-
+      At least {{ minimum_root_free_bytes }} bytes must be free on the root
+      filesystem before provisioning packages or images.
+
+- name: Read current routes
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/ip
+      - route
+      - show
+  register: preflight_routes
+  changed_when: false
+  check_mode: false
+
+- name: Report a wired default route
+  ansible.builtin.debug:
+    msg: >-
+      The current default route uses {{ preflight_wired_interface }}. Do not add
+      packages or change Wi-Fi until this has been reviewed; the internal
+      Ethernet network must not carry the internet default route.
+  when: >-
+    preflight_routes.stdout_lines
+    | select("match", "^default .* dev " ~ preflight_wired_interface ~ "( |$)")
+    | list
+    | length > 0

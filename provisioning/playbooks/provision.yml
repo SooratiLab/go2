@@ -1,0 +1,70 @@
+---
+- name: Provision one Go2 Jetson
+  hosts: go2
+  gather_facts: false
+  become: false
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Refuse a multi-dog provisioning run
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+        fail_msg: >-
+          Provision exactly one dog with --limit. The dogs can share the same
+          direct-Ethernet address, so an unrestricted run is unsafe.
+      run_once: true
+      delegate_to: localhost
+      become: false
+
+    - name: Require an explicit inventory confirmation
+      ansible.builtin.assert:
+        that:
+          - provisioning_confirmed | default("") == inventory_hostname
+        fail_msg: >-
+          Set provisioning_confirmed to the one inventory name being
+          provisioned. This prevents an address typo from silently selecting
+          another dog's configuration.
+      delegate_to: localhost
+      become: false
+
+    - name: Check the selected provisioning stage
+      ansible.builtin.assert:
+        that:
+          - provisioning_stage | default("") in ["identity", "access", "wifi"]
+        fail_msg: "Choose provisioning_stage=identity, access or wifi."
+      delegate_to: localhost
+      become: false
+
+    - name: Gather system facts
+      ansible.builtin.setup:
+      # Fact gathering does not need privilege. Keeping sudo out of this large
+      # transfer avoids an Ansible worker failure on the Jetson's Python 3.8.
+      become: false
+
+  tasks:
+    - name: Run hardware and operating-system preflight
+      ansible.builtin.include_role:
+        name: preflight
+
+    - name: Configure hostname and time
+      ansible.builtin.include_role:
+        name: identity
+        apply:
+          become: true
+      when: provisioning_stage == "identity"
+
+    - name: Add team SSH public keys
+      ansible.builtin.include_role:
+        name: access
+        apply:
+          become: true
+      when: provisioning_stage == "access"
+
+    - name: Configure the guarded Wi-Fi profile
+      ansible.builtin.include_role:
+        name: wifi
+        apply:
+          # Read-only Wi-Fi validation should not invoke sudo in check mode.
+          become: "{{ not ansible_check_mode }}"
+      when: provisioning_stage == "wifi"

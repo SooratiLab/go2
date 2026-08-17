@@ -1,0 +1,6 @@
+---
+# Copy this file to local.yml, which is ignored by Git.
+#
+# Add public keys only. Private keys remain in the laptop's SSH agent.
+provisioning_ssh_public_keys:
+  - "ssh-ed25519 AAAA_REPLACE_WITH_A_REAL_PUBLIC_KEY maintainer@example"

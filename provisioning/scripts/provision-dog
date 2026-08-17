@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage()
+{
+    cat >&2 <<'EOF'
+Usage: provision-dog <dog1|dog2> <ssh-address> <identity|access|wifi> [--check|--apply]
+                     [--ask-pass] [--ask-vault-pass]
+
+The default is --check. Use --apply only after reviewing the audit report and
+the check-mode diff for this dog. The Wi-Fi stage accepts only the direct
+Ethernet address. Add --ask-pass for password-only SSH access and
+--ask-vault-pass when a missing profile must be created.
+EOF
+}
+
+if [[ $# -lt 3 || $# -gt 6 ]]; then
+    usage
+    exit 2
+fi
+
+dog_name=$1
+ssh_address=$2
+stage=$3
+mode=--check
+ask_vault_pass=false
+ask_ssh_pass=false
+
+for option in "${@:4}"; do
+    case "$option" in
+        --check|--apply)
+            mode=$option
+            ;;
+        --ask-vault-pass)
+            ask_vault_pass=true
+            ;;
+        --ask-pass)
+            ask_ssh_pass=true
+            ;;
+        *)
+            echo "Unknown option '$option'." >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+case "$dog_name" in
+    dog1|dog2)
+        ;;
+    *)
+        echo "Unknown dog '$dog_name'; add it to inventory first." >&2
+        exit 2
+        ;;
+esac
+
+case "$ssh_address" in
+    ""|-*)
+        echo "The SSH address must be an IP address or hostname." >&2
+        exit 2
+        ;;
+esac
+
+case "$stage" in
+    identity|access|wifi)
+        ;;
+    *)
+        echo "Stage must be 'identity', 'access' or 'wifi'." >&2
+        exit 2
+        ;;
+esac
+
+case "$mode" in
+    --check|--apply)
+        ;;
+    *)
+        echo "Mode must be --check or --apply." >&2
+        exit 2
+        ;;
+esac
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+audit_report="$project_dir/artifacts/${dog_name}-audit.md"
+
+cd "$project_dir"
+
+if [[ ! -f $audit_report ]]; then
+    echo "Missing $audit_report; audit this dog before provisioning it." >&2
+    exit 1
+fi
+
+if [[ $stage == wifi ]]; then
+    internal_address=$(scripts/control ansible-inventory --host "$dog_name" |
+        scripts/control python3 -c \
+            'import json, sys; print(json.load(sys.stdin)["go2_internal_address"].split("/", 1)[0])')
+    if [[ $ssh_address != "$internal_address" ]]; then
+        echo "The Wi-Fi stage requires direct Ethernet at $internal_address." >&2
+        exit 1
+    fi
+fi
+
+audit_schema=$(scripts/control ansible-inventory \
+    --host "$dog_name" |
+    scripts/control python3 -c \
+        'import json, sys; print(json.load(sys.stdin)["audit_schema_version"])')
+
+if ! grep -Fq "Audit schema: \`$audit_schema\`" "$audit_report"; then
+    echo "The audit report is from an older schema; audit $dog_name again." >&2
+    exit 1
+fi
+
+container_socket=/run/host-ssh-control
+ssh_common_args="-o HostKeyAlias=${dog_name}-direct"
+if [[ $ask_ssh_pass == true ]]; then
+    ssh_common_args+=" -o ControlMaster=no -o ControlPath=$container_socket"
+fi
+
+playbook_args=(
+    playbooks/provision.yml
+    --limit "$dog_name"
+    --diff
+    --extra-vars "ansible_host=$ssh_address"
+    --ssh-common-args "$ssh_common_args"
+    --extra-vars "provisioning_confirmed=$dog_name"
+    --extra-vars "provisioning_stage=$stage"
+)
+
+if [[ $mode == --apply || $stage != wifi ]]; then
+    playbook_args+=(--ask-become-pass)
+fi
+
+if [[ $ask_vault_pass == true ]]; then
+    if [[ ! -f inventory/secrets.yml ]]; then
+        echo "Missing inventory/secrets.yml; run scripts/create-vault first." >&2
+        exit 1
+    fi
+    playbook_args+=(
+        --ask-vault-pass
+        --extra-vars @inventory/secrets.yml
+    )
+fi
+
+if [[ $mode == --check ]]; then
+    playbook_args+=(--check)
+else
+    echo "Applying '$stage' provisioning to $dog_name at $ssh_address." >&2
+fi
+
+if [[ $ask_ssh_pass == false ]]; then
+    exec scripts/control ansible-playbook "${playbook_args[@]}"
+fi
+
+# OpenSSH owns the password prompt on the host. The controller only receives a
+# bind-mounted control socket, avoiding getpass failures in rootless containers.
+socket_dir=$(mktemp -d /tmp/go2-provision-ssh.XXXXXX)
+socket_path="$socket_dir/control"
+
+# Called indirectly by the signal and exit traps below.
+# shellcheck disable=SC2317
+cleanup()
+{
+    ssh \
+        -S "$socket_path" \
+        -O exit \
+        -o "HostKeyAlias=${dog_name}-direct" \
+        "unitree@$ssh_address" >/dev/null 2>&1 || true
+    rmdir -- "$socket_dir" 2>/dev/null || true
+}
+trap cleanup EXIT HUP INT TERM
+
+ssh \
+    -M \
+    -S "$socket_path" \
+    -o ControlPersist=no \
+    -o "HostKeyAlias=${dog_name}-direct" \
+    -fnNT \
+    "unitree@$ssh_address"
+
+result=0
+GO2_SSH_CONTROL_SOCKET=$socket_path \
+    scripts/control ansible-playbook "${playbook_args[@]}" || result=$?
+exit "$result"

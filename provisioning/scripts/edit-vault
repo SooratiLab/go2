@@ -1,0 +1,15 @@
+#!/bin/sh
+
+set -eu
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+vault_path="$project_dir/inventory/secrets.yml"
+
+if [ ! -f "$vault_path" ]; then
+    echo "$vault_path does not exist; use scripts/create-vault first." >&2
+    exit 1
+fi
+
+cd "$project_dir"
+exec scripts/control ansible-vault edit inventory/secrets.yml

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(dirname -- "$script_dir")
+image_name=go2-provisioning-control:2.19.11
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: $0 <command> [argument ...]" >&2
+    exit 2
+fi
+
+if ! docker image inspect "$image_name" >/dev/null 2>&1; then
+    echo "Controller image not found; run scripts/build-control first." >&2
+    exit 1
+fi
+
+docker_args=(
+    run
+    --rm
+    --interactive
+    --network host
+    --user "$(id -u):$(id -g)"
+    --env USER=ansible
+    --env LOGNAME=ansible
+    --volume "$project_dir:/workspace"
+    --workdir /workspace
+)
+
+if [[ -t 0 && -t 1 ]]; then
+    docker_args+=(--tty)
+fi
+
+if [[ -n ${SSH_AUTH_SOCK:-} && -S ${SSH_AUTH_SOCK:-} ]]; then
+    docker_args+=(
+        --env SSH_AUTH_SOCK=/run/host-ssh-agent
+        --volume "$SSH_AUTH_SOCK:/run/host-ssh-agent"
+    )
+fi
+
+if [[ -f $HOME/.ssh/known_hosts ]]; then
+    docker_args+=(
+        --volume "$HOME/.ssh/known_hosts:/home/ansible/.ssh/known_hosts:ro"
+    )
+fi
+
+if [[ -n ${GO2_SSH_CONTROL_SOCKET:-} ]]; then
+    if [[ ! -S $GO2_SSH_CONTROL_SOCKET ]]; then
+        echo "GO2_SSH_CONTROL_SOCKET is not a Unix socket." >&2
+        exit 1
+    fi
+    docker_args+=(
+        --volume "$GO2_SSH_CONTROL_SOCKET:/run/host-ssh-control"
+    )
+fi
+
+exec docker "${docker_args[@]}" "$image_name" "$@"

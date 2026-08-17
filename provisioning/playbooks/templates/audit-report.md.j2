@@ -1,0 +1,279 @@
+{% macro command_output(result, fallback) %}
+{% set stdout = result.stdout | default("") | trim %}
+{% set stderr = result.stderr | default("") | trim %}
+{% if stdout %}{{ stdout }}{% endif %}
+{% if stderr %}{% if stdout %}
+
+{% endif %}[stderr]
+{{ stderr }}{% endif %}
+{% if not stdout and not stderr %}{{ fallback }}{% endif %}
+{% if result.rc is defined and result.rc != 0 %}
+
+[exit status: {{ result.rc }}]{% endif %}
+{% endmacro %}
+# {{ inventory_hostname }} Jetson audit
+
+Collected: {{ ansible_facts.date_time.iso8601 }}
+Audit schema: `{{ audit_schema_version }}`
+
+## Inventory expectation
+
+- Desired hostname: `{{ desired_hostname }}`
+- Expected architecture: `{{ expected_architecture }}`
+- Go2/internal address: `{{ go2_internal_address }}`
+- Livox host address: `{{ livox_host_address }}`
+- Attached Livox device address: `{{ livox_device_address }}`
+- Field Wi-Fi address: `{{ field_wifi_address }}`
+- Wi-Fi adapter USB ID: `{{ wifi_adapter_usb_id }}`
+- Wi-Fi interface/module: `{{ wifi_interface }}` / `{{ wifi_driver_module }}`
+- Wi-Fi connection/band: `{{ wifi_connection_name }}` / `{{ wifi_band | default("automatic", true) }}`
+- Wi-Fi cloned MAC: `{{ wifi_cloned_mac }}`
+
+## System
+
+- Reported hostname: `{{ ansible_facts.hostname }}`
+- Distribution: `{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}`
+- Architecture: `{{ ansible_facts.architecture }}`
+- Kernel: `{{ ansible_facts.kernel }}`
+- Memory: {{ ansible_facts.memtotal_mb }} MiB
+
+### Jetson identity
+
+- Model: `{{ (audit_jetson_model.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+- Serial: `{{ (audit_jetson_serial.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+- Compatible identifiers: `{{ (audit_device_tree_compatible.content | default("") | b64decode).replace("\u0000", ", ").rstrip(", ") | default("unavailable", true) }}`
+- Device-tree source: `{{ (audit_device_tree_source.content | default("") | b64decode).rstrip("\u0000") | default("unavailable", true) }}`
+
+### Jetson Linux release
+
+```text
+{{ audit_l4t.stdout | default("command unavailable", true) }}
+```
+
+### Filesystems
+
+```text
+{{ command_output(audit_filesystems, "command unavailable") }}
+```
+
+### Block devices
+
+```text
+{{ command_output(audit_block_devices, "command unavailable") }}
+```
+
+### Root mount
+
+```text
+{{ command_output(audit_root_mount, "command unavailable") }}
+```
+
+### Real mounts and persistent identifiers
+
+```text
+{{ command_output(audit_real_mounts, "mount identifiers unavailable") }}
+```
+
+### NVIDIA boot control
+
+Configuration:
+
+```text
+{{ command_output(audit_boot_control_config, "boot-control configuration unavailable") }}
+```
+
+Slot state:
+
+```text
+{{ command_output(audit_boot_slots, "boot-slot information unavailable") }}
+```
+
+### UEFI boot entries
+
+```text
+{{ command_output(audit_uefi_boot_entries, "UEFI boot entries unavailable") }}
+```
+
+### Installed NVIDIA Jetson packages
+
+```text
+{{ command_output(audit_jetson_packages, "NVIDIA package inventory unavailable") }}
+```
+
+### Provisioning account
+
+```text
+{{ command_output(audit_user_groups, "command unavailable") }}
+```
+
+## Network
+
+### Addresses
+
+```text
+{{ command_output(audit_addresses, "command unavailable") }}
+```
+
+### Routes
+
+```text
+{{ command_output(audit_routes, "command unavailable") }}
+```
+
+### NetworkManager profiles
+
+The audit intentionally excludes Wi-Fi passwords and other connection
+secrets.
+
+```text
+{{ command_output(audit_nm_connections, "command unavailable") }}
+```
+
+### Netplan
+
+Credential-like values are replaced with `REDACTED`. If a file cannot be
+parsed safely, its contents are omitted rather than copied into this report.
+
+{% if audit_netplan_contents.results | default([]) | length == 0 %}
+No readable netplan files were found.
+{% else %}
+{% for result in audit_netplan_contents.results %}
+#### `{{ result.item.path }}`
+
+```yaml
+{{ result.content | default("") | b64decode | sanitize_netplan_yaml }}
+```
+{% endfor %}
+{% endif %}
+
+### Wireless interfaces
+
+```text
+{{ command_output(audit_wireless, "command unavailable") }}
+```
+
+### Active Wi-Fi link
+
+```text
+{{ command_output(audit_wifi_link, "not associated or interface unavailable") }}
+```
+
+### Managed Wi-Fi profile
+
+This output contains profile metadata only. Passwords and authentication
+secrets are not requested from NetworkManager.
+
+```text
+{{ command_output(audit_wifi_profile, "profile unavailable") }}
+```
+
+### Wireless regulatory domain
+
+```text
+{{ command_output(audit_wifi_regulatory, "regulatory information unavailable") }}
+```
+
+### Tailscale
+
+```text
+{{ command_output(audit_tailscale_version, "command unavailable") }}
+
+{{ command_output(audit_tailscale, "command unavailable") }}
+```
+
+## Hardware
+
+### USB devices
+
+```text
+{{ command_output(audit_usb, "command unavailable") }}
+```
+
+### USB topology
+
+```text
+{{ command_output(audit_usb_tree, "command unavailable") }}
+```
+
+### Wi-Fi kernel module
+
+```text
+{{ command_output(audit_wifi_module, "8821au is unavailable") }}
+```
+
+- Configured module path: `{{ audit_wifi_module_path.stdout | default("unavailable", true) | trim }}`
+- Module SHA-256: `{{ audit_wifi_module_stat.stat.checksum | default("unavailable") }}`
+- Loaded driver: `{{ audit_wifi_loaded_driver.stdout | default("unavailable", true) | trim }}`
+- Matching kernel build tree: `{{ audit_kernel_build_tree.stat.exists | default(false) }}`
+
+### Vendor Wi-Fi power parameters
+
+```text
+{% for result in audit_wifi_module_parameters.results | default([]) %}
+{{ result.item }}={{ result.stdout | default("unavailable", true) | trim }}
+{% endfor %}
+```
+
+### DKMS
+
+```text
+{{ command_output(audit_dkms, "DKMS is unavailable or empty") }}
+```
+
+## Time synchronisation
+
+```text
+{{ command_output(audit_time, "command unavailable") }}
+```
+
+## Containers
+
+### Docker
+
+```text
+{{ command_output(audit_docker, "command unavailable or access denied") }}
+```
+
+### Docker Compose
+
+```text
+{{ command_output(audit_compose, "command unavailable or access denied") }}
+```
+
+### Engine configuration
+
+```text
+{{ command_output(audit_docker_info, "command unavailable or access denied") }}
+```
+
+### Containers
+
+```text
+{{ command_output(audit_docker_containers, "command unavailable or access denied") }}
+```
+
+### NVIDIA container runtime
+
+```text
+{{ command_output(audit_nvidia_runtime, "runtime unavailable") }}
+```
+
+## Service state
+
+### Important enabled services
+
+```text
+{{ command_output(audit_enabled_services, "service information unavailable") }}
+```
+
+## Failed system services
+
+```text
+{{ command_output(audit_failed_services, "none reported") }}
+```
+
+## Review
+
+This report records observed state; it does not declare the machine ready.
+Before provisioning, compare interface names, addresses, routes, USB devices,
+Jetson Linux release and attached sensor address with the physical dog.

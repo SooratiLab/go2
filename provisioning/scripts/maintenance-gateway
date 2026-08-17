@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+readonly forward_chain=GO2_PROVISIONING_FWD
+readonly nat_chain=GO2_PROVISIONING_NAT
+readonly state_dir=/run/go2-provisioning-gateway
+readonly state_file=$state_dir/state
+
+usage()
+{
+    cat >&2 <<'EOF'
+Usage:
+  maintenance-gateway plan <internet-if> <dog-if> [dog-ip] [laptop-ip] [dog-device]
+  sudo maintenance-gateway start <internet-if> <dog-if> [dog-ip] [laptop-ip] [dog-device]
+  sudo maintenance-gateway status
+  sudo maintenance-gateway stop
+
+Defaults:
+  dog-ip      192.168.123.18
+  laptop-ip   192.168.123.10
+  dog-device  eth0
+
+The helper configures narrowly scoped laptop forwarding only. The plan/start
+output shows the separate commands that must be run on the dog to add a
+temporary default route with an automatic 20-minute rollback.
+EOF
+}
+
+fail()
+{
+    echo "$*" >&2
+    exit 1
+}
+
+validate_interface_name()
+{
+    local interface_name=$1
+
+    [[ $interface_name =~ ^[[:alnum:]_.:-]+$ ]] ||
+        fail "Invalid interface name '$interface_name'."
+    [[ $interface_name != lo ]] || fail "The loopback interface cannot be used."
+}
+
+validate_ipv4()
+{
+    local address=$1
+    local octet
+    local -a octets
+
+    IFS=. read -r -a octets <<<"$address"
+    ((${#octets[@]} == 4)) || fail "Invalid IPv4 address '$address'."
+    for octet in "${octets[@]}"; do
+        if [[ ! $octet =~ ^[0-9]+$ ]] || ((10#$octet > 255)); then
+            fail "Invalid IPv4 address '$address'."
+        fi
+    done
+}
+
+detect_dns_servers()
+{
+    local dns_output
+    local server
+
+    gateway_dns=()
+    if [[ -n ${GO2_GATEWAY_DNS:-} ]]; then
+        # An explicit value is useful on hosts without systemd-resolved. Sudo
+        # must be invoked as `sudo GO2_GATEWAY_DNS="..." scripts/...` so the
+        # normally scrubbed environment value is intentionally preserved.
+        read -r -a gateway_dns <<<"$GO2_GATEWAY_DNS"
+    elif command -v resolvectl >/dev/null 2>&1; then
+        dns_output=$(resolvectl dns "$internet_interface" 2>/dev/null || true)
+        read -r -a gateway_dns <<<"${dns_output#*:}"
+    fi
+
+    ((${#gateway_dns[@]} > 0)) || return 1
+    for server in "${gateway_dns[@]}"; do
+        validate_ipv4 "$server"
+    done
+}
+
+parse_network_arguments()
+{
+    if [[ $# -lt 2 || $# -gt 5 ]]; then
+        usage
+        exit 2
+    fi
+
+    internet_interface=$1
+    dog_interface=$2
+    dog_ip=${3:-192.168.123.18}
+    laptop_ip=${4:-192.168.123.10}
+    dog_device=${5:-eth0}
+
+    validate_interface_name "$internet_interface"
+    validate_interface_name "$dog_interface"
+    validate_interface_name "$dog_device"
+    [[ $internet_interface != "$dog_interface" ]] ||
+        fail "Internet and dog interfaces must be different."
+    validate_ipv4 "$dog_ip"
+    validate_ipv4 "$laptop_ip"
+    [[ $dog_ip != "$laptop_ip" ]] || fail "Dog and laptop addresses must differ."
+}
+
+print_dog_commands()
+{
+    local dns_servers
+
+    if ! detect_dns_servers; then
+        cat <<EOF
+
+No IPv4 DNS servers could be read from $internet_interface. Supply them when
+starting the gateway, for example:
+
+  sudo GO2_GATEWAY_DNS="192.0.2.53 192.0.2.54" \\
+    scripts/maintenance-gateway start $internet_interface $dog_interface
+EOF
+        return
+    fi
+    dns_servers=${gateway_dns[*]}
+
+    cat <<EOF
+
+Run on the dog after verifying direct Ethernet SSH:
+
+  rollback_unit="go2-maintenance-route-rollback-\$(date +%s)"
+  sudo systemd-run --unit="\$rollback_unit" --on-active=20m \\
+    /usr/sbin/ip route delete default via $laptop_ip dev $dog_device metric 25
+  dns_rollback_unit="go2-maintenance-dns-rollback-\$(date +%s)"
+  sudo systemd-run --unit="\$dns_rollback_unit" --on-active=20m \\
+    /usr/bin/resolvectl revert $dog_device
+  sudo /usr/sbin/ip route add default via $laptop_ip dev $dog_device metric 25
+  sudo /usr/bin/resolvectl dns $dog_device $dns_servers
+  sudo /usr/bin/resolvectl domain $dog_device '~.'
+  ip route get 1.1.1.1
+  resolvectl query speed.cloudflare.com
+  curl -4 --max-time 20 -o /dev/null -w 'speed=%{speed_download}B/s\n' \\
+    'https://speed.cloudflare.com/__down?bytes=5000000'
+
+Remove the dog route before stopping the laptop gateway:
+
+  sudo /usr/bin/resolvectl revert $dog_device
+  sudo /usr/sbin/ip route delete default via $laptop_ip dev $dog_device metric 25
+
+The systemd timer removes that exact route after 20 minutes if the session is
+interrupted. The existing Wi-Fi default route is left in place.
+EOF
+}
+
+print_plan()
+{
+    cat <<EOF
+Laptop gateway plan:
+  internet interface: $internet_interface
+  dog-facing interface: $dog_interface
+  permitted source: $dog_ip/32
+  laptop gateway address: $laptop_ip
+
+The start command will enable IPv4 forwarding, insert a dedicated forwarding
+chain for this source/interface pair, and masquerade only $dog_ip/32 through
+$internet_interface. State is saved under $state_dir for exact rollback.
+EOF
+    print_dog_commands
+}
+
+require_root()
+{
+    ((EUID == 0)) || fail "Run this command through sudo."
+}
+
+iptables_chain_exists()
+{
+    local table=$1
+    local chain=$2
+
+    iptables -t "$table" -nL "$chain" >/dev/null 2>&1
+}
+
+remove_firewall_rules()
+{
+    iptables -D FORWARD -j "$forward_chain" >/dev/null 2>&1 || true
+    if iptables_chain_exists filter "$forward_chain"; then
+        iptables -F "$forward_chain"
+        iptables -X "$forward_chain"
+    fi
+
+    iptables -t nat -D POSTROUTING -j "$nat_chain" >/dev/null 2>&1 || true
+    if iptables_chain_exists nat "$nat_chain"; then
+        iptables -t nat -F "$nat_chain"
+        iptables -t nat -X "$nat_chain"
+    fi
+}
+
+rollback_failed_start()
+{
+    local exit_status=$?
+
+    trap - ERR
+    set +e
+    remove_firewall_rules
+    if [[ ${previous_forwarding:-} == 0 || ${previous_forwarding:-} == 1 ]]; then
+        sysctl -q -w "net.ipv4.ip_forward=$previous_forwarding"
+    fi
+    rm -f -- "$state_file"
+    rmdir -- "$state_dir" 2>/dev/null
+    set -e
+    echo "Gateway start failed; partial firewall and forwarding changes were rolled back." >&2
+    exit "$exit_status"
+}
+
+start_gateway()
+{
+    require_root
+    command -v ip >/dev/null || fail "ip is required."
+    command -v iptables >/dev/null || fail "iptables is required."
+    command -v sysctl >/dev/null || fail "sysctl is required."
+    [[ ! -e $state_file ]] || fail "Gateway state already exists; run status or stop first."
+    [[ -d /sys/class/net/$internet_interface ]] ||
+        fail "Internet interface '$internet_interface' does not exist."
+    [[ -d /sys/class/net/$dog_interface ]] ||
+        fail "Dog-facing interface '$dog_interface' does not exist."
+    [[ $(cat "/sys/class/net/$dog_interface/carrier" 2>/dev/null || true) == 1 ]] ||
+        fail "Dog-facing interface '$dog_interface' has no carrier."
+    ip -o -4 address show dev "$dog_interface" |
+        awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$laptop_ip" ||
+        fail "$dog_interface does not have the expected address $laptop_ip."
+    route_device=$(ip -4 route get 1.1.1.1 | awk '{for (field = 1; field <= NF; field++) if ($field == "dev") {print $(field + 1); exit}}')
+    [[ $route_device == "$internet_interface" ]] ||
+        fail "The current internet route uses '$route_device', not '$internet_interface'."
+    detect_dns_servers ||
+        fail "No IPv4 DNS servers found for '$internet_interface'; set GO2_GATEWAY_DNS explicitly."
+    ! iptables_chain_exists filter "$forward_chain" ||
+        fail "Firewall chain $forward_chain already exists."
+    ! iptables_chain_exists nat "$nat_chain" ||
+        fail "Firewall chain $nat_chain already exists."
+
+    previous_forwarding=$(sysctl -n net.ipv4.ip_forward)
+    install -d -m 0700 "$state_dir"
+    printf '%s\n%s\n%s\n%s\n%s\n%s\n' \
+        "$previous_forwarding" "$internet_interface" "$dog_interface" \
+        "$dog_ip" "$laptop_ip" "$dog_device" >"$state_file"
+    chmod 0600 "$state_file"
+    trap rollback_failed_start ERR
+
+    # Dedicated chains make cleanup independent of Docker, UFW, or rules that
+    # another service may add while the maintenance gateway is active.
+    iptables -N "$forward_chain"
+    iptables -A "$forward_chain" \
+        -i "$dog_interface" -o "$internet_interface" \
+        -s "$dog_ip/32" -j ACCEPT
+    iptables -A "$forward_chain" \
+        -i "$internet_interface" -o "$dog_interface" \
+        -d "$dog_ip/32" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+    iptables -I FORWARD 1 -j "$forward_chain"
+
+    iptables -t nat -N "$nat_chain"
+    iptables -t nat -A "$nat_chain" \
+        -s "$dog_ip/32" -o "$internet_interface" -j MASQUERADE
+    iptables -t nat -I POSTROUTING 1 -j "$nat_chain"
+    sysctl -q -w net.ipv4.ip_forward=1
+    trap - ERR
+
+    echo "Laptop maintenance gateway started."
+    print_dog_commands
+}
+
+read_state()
+{
+    local -a values
+
+    [[ -r $state_file ]] || fail "No saved gateway state exists."
+    mapfile -t values <"$state_file"
+    ((${#values[@]} == 6)) || fail "Gateway state is incomplete; inspect $state_file manually."
+    previous_forwarding=${values[0]}
+    internet_interface=${values[1]}
+    dog_interface=${values[2]}
+    dog_ip=${values[3]}
+    laptop_ip=${values[4]}
+    dog_device=${values[5]}
+
+    [[ $previous_forwarding == 0 || $previous_forwarding == 1 ]] ||
+        fail "Gateway state contains an invalid forwarding value."
+    validate_interface_name "$internet_interface"
+    validate_interface_name "$dog_interface"
+    validate_interface_name "$dog_device"
+    validate_ipv4 "$dog_ip"
+    validate_ipv4 "$laptop_ip"
+}
+
+status_gateway()
+{
+    require_root
+    read_state
+    print_plan
+    echo
+    echo "Current IPv4 forwarding: $(sysctl -n net.ipv4.ip_forward)"
+    iptables -nL "$forward_chain"
+    iptables -t nat -nL "$nat_chain"
+}
+
+stop_gateway()
+{
+    require_root
+    command -v iptables >/dev/null || fail "iptables is required."
+    command -v sysctl >/dev/null || fail "sysctl is required."
+    read_state
+    remove_firewall_rules
+    sysctl -q -w "net.ipv4.ip_forward=$previous_forwarding"
+    rm -f -- "$state_file"
+    rmdir -- "$state_dir" 2>/dev/null || true
+    echo "Laptop maintenance gateway stopped and IPv4 forwarding restored to $previous_forwarding."
+    echo "Confirm the temporary default route has also been removed from the dog."
+}
+
+if [[ $# -lt 1 ]]; then
+    usage
+    exit 2
+fi
+
+action=$1
+shift
+
+case "$action" in
+    plan)
+        parse_network_arguments "$@"
+        print_plan
+        ;;
+    start)
+        parse_network_arguments "$@"
+        start_gateway
+        ;;
+    status)
+        (($# == 0)) || { usage; exit 2; }
+        status_gateway
+        ;;
+    stop)
+        (($# == 0)) || { usage; exit 2; }
+        stop_gateway
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
+esac

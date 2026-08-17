@@ -1,0 +1,12 @@
+---
+dog_number: 2
+desired_hostname: go2-dog2
+
+wifi_cloned_mac: "58:04:4f:d7:8c:fa"
+# The installed 8821au driver is unreliable on the local 5 GHz DFS radios.
+# Automatic 2.4 GHz roaming sustained 5-6 MB/s in the live benchmark.
+wifi_band: bg
+field_wifi_address: 192.168.50.11
+
+# This belongs to the attached MID-360. Change it if the sensors are swapped.
+livox_device_address: 192.168.1.120

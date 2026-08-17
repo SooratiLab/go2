@@ -1,0 +1,487 @@
+---
+- name: Audit one Go2 Jetson
+  hosts: go2
+  gather_facts: false
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Refuse a multi-dog audit
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+        fail_msg: >-
+          Audit exactly one dog with --limit. The dogs can share the same
+          direct-Ethernet address, so an unrestricted run is unsafe.
+      run_once: true
+      delegate_to: localhost
+
+    - name: Gather system facts
+      ansible.builtin.setup:
+
+    - name: Check the inventory architecture
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture == expected_architecture
+        fail_msg: >-
+          Expected {{ expected_architecture }}, found
+          {{ ansible_facts.architecture }}. Confirm this is the intended
+          Jetson before provisioning it.
+
+  tasks:
+    - name: Read the Jetson Linux release
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - /etc/nv_tegra_release
+      register: audit_l4t
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the Jetson model
+      ansible.builtin.slurp:
+        path: /proc/device-tree/model
+      register: audit_jetson_model
+      failed_when: false
+
+    - name: Read the Jetson serial number
+      ansible.builtin.slurp:
+        path: /proc/device-tree/serial-number
+      register: audit_jetson_serial
+      failed_when: false
+
+    - name: Read the device-tree compatibility identifiers
+      ansible.builtin.slurp:
+        path: /proc/device-tree/compatible
+      register: audit_device_tree_compatible
+      failed_when: false
+
+    - name: Read the device-tree source name
+      ansible.builtin.slurp:
+        path: /proc/device-tree/nvidia,dtsfilename
+      register: audit_device_tree_source
+      failed_when: false
+
+    - name: Read NVIDIA boot-control configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - /etc/nv_boot_control.conf
+      register: audit_boot_control_config
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NVIDIA boot slot state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/nvbootctrl
+          - dump-slots-info
+      register: audit_boot_slots
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read UEFI boot entries
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/efibootmgr
+          - --verbose
+      register: audit_uefi_boot_entries
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read real filesystem mounts and identifiers
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/findmnt
+          - --real
+          - --output
+          - TARGET,SOURCE,FSTYPE,UUID,PARTUUID,OPTIONS
+      register: audit_real_mounts
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read installed NVIDIA Jetson packages
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/dpkg-query
+          - --show
+          - --showformat=${binary:Package}\t${Version}\n
+          - nvidia-l4t-*
+          - nvidia-jetpack
+      register: audit_jetson_packages
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read block devices
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsblk
+          - --output
+          - NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,SERIAL
+      register: audit_block_devices
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read root mount details
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/findmnt
+          - --noheadings
+          - --output
+          - SOURCE,FSTYPE,OPTIONS
+          - /
+      register: audit_root_mount
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read network addresses
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/ip
+          - -brief
+          - address
+          - show
+      register: audit_addresses
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read routing tables
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/ip
+          - route
+          - show
+          - table
+          - all
+      register: audit_routes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NetworkManager connection metadata
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --terse
+          - --fields
+          - NAME,UUID,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY
+          - connection
+          - show
+      register: audit_nm_connections
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Find netplan files
+      ansible.builtin.find:
+        paths:
+          - /etc/netplan
+        patterns:
+          - "*.yaml"
+          - "*.yml"
+        file_type: file
+        recurse: false
+      register: audit_netplan_files
+      failed_when: false
+
+    - name: Read netplan files
+      ansible.builtin.slurp:
+        path: "{{ item.path }}"
+      loop: "{{ audit_netplan_files.files | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: audit_netplan_contents
+      failed_when: false
+      no_log: true
+
+    - name: Read wireless interface state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+      register: audit_wireless
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the active Wi-Fi link
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - dev
+          - "{{ wifi_interface }}"
+          - link
+      register: audit_wifi_link
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the wireless regulatory domain
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/iw
+          - reg
+          - get
+      register: audit_wifi_regulatory
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the managed Wi-Fi profile without secrets
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nmcli
+          - --fields
+          - >-
+            connection.id,connection.autoconnect,802-11-wireless.ssid,
+            802-11-wireless.bssid,802-11-wireless.band,
+            802-11-wireless.cloned-mac-address,802-11-wireless.powersave,
+            ipv4.method,ipv4.never-default,ipv6.method
+          - connection
+          - show
+          - "{{ wifi_connection_name }}"
+      register: audit_wifi_profile
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read USB devices
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsusb
+      register: audit_usb
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read USB topology
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/lsusb
+          - --tree
+      register: audit_usb_tree
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the 8821au module
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/modinfo
+          - 8821au
+      register: audit_wifi_module
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the configured Wi-Fi module path
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/modinfo
+          - --filename
+          - "{{ wifi_driver_module }}"
+      register: audit_wifi_module_path
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Hash the configured Wi-Fi module
+      ansible.builtin.stat:
+        path: "{{ audit_wifi_module_path.stdout | trim }}"
+        checksum_algorithm: sha256
+      register: audit_wifi_module_stat
+      failed_when: false
+      when: audit_wifi_module_path.rc == 0
+
+    - name: Read the loaded Wi-Fi driver
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/readlink
+          - --canonicalize
+          - "/sys/class/net/{{ wifi_interface }}/device/driver/module"
+      register: audit_wifi_loaded_driver
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read vendor Wi-Fi power parameters
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/cat
+          - "/sys/module/{{ wifi_driver_module }}/parameters/{{ item }}"
+      loop:
+        - rtw_power_mgnt
+        - rtw_ips_mode
+        - rtw_smart_ps
+        - rtw_enusbss
+      register: audit_wifi_module_parameters
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Check the running kernel build tree
+      ansible.builtin.stat:
+        path: "/lib/modules/{{ ansible_facts.kernel }}/build/Makefile"
+      register: audit_kernel_build_tree
+      failed_when: false
+
+    - name: Read DKMS state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/dkms
+          - status
+      register: audit_dkms
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read time synchronisation state
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/timedatectl
+          - status
+      register: audit_time
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Tailscale state
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/tailscale
+          - status
+      register: audit_tailscale
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Tailscale version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/tailscale
+          - version
+      register: audit_tailscale_version
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - version
+      register: audit_docker
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker Compose version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - compose
+          - version
+      register: audit_compose
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker engine configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - info
+      register: audit_docker_info
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read Docker containers
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/docker
+          - ps
+          - --all
+          - --format
+          - "{{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Image{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}"
+      register: audit_docker_containers
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read NVIDIA container runtime version
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/nvidia-container-runtime
+          - --version
+      register: audit_nvidia_runtime
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read important service enablement
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/systemctl
+          - is-enabled
+          - NetworkManager.service
+          - docker.service
+          - tailscaled.service
+      register: audit_enabled_services
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read failed system services
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/systemctl
+          - --failed
+          - --no-legend
+          - --no-pager
+      register: audit_failed_services
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read filesystem usage
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/df
+          - -h
+      register: audit_filesystems
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read provisioning account groups
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/id
+          - "{{ provisioning_user }}"
+      register: audit_user_groups
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create the local report directory
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../artifacts"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+
+    - name: Render the local audit report
+      ansible.builtin.template:
+        src: audit-report.md.j2
+        dest: "{{ playbook_dir }}/../artifacts/{{ inventory_hostname }}-audit.md"
+        mode: "0640"
+      delegate_to: localhost
