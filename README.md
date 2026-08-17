@@ -87,17 +87,22 @@ Run checks from the project being changed:
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
 python3 scripts/check_docs.py
+python3 scripts/check_licenses.py
 ```
 
 Some integration checks build containers or process recorded data and are
 documented in the relevant project README.
 
-## Licensing status
+## Licence
 
-The intended licence for repository-owned code is BSD-3-Clause. The final
-licence grant is waiting on confirmation of the copyright holder and permission
-for the portions ported from earlier lab projects. Do not assume that the
-absence of a root `LICENSE` file grants permission to redistribute the source.
+Repository-owned code is released under the [BSD 3-Clause licence](LICENSE),
+with copyright held by the University of Southampton. The licence permits use,
+modification, and redistribution provided that its copyright notice, conditions,
+and disclaimer are retained.
+
+[Project provenance](CONTRIBUTORS.md) credits the Soorati Lab internship work
+by Ramis Bhatty and the earlier work by Kei Kheng Tan on which parts of the
+LiDAR project are based.
 
 External dependencies keep their own terms. See
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), especially before

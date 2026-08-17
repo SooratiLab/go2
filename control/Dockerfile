@@ -69,6 +69,7 @@ FROM unitree-source AS runtime
 COPY --from=unitree-api-build /opt/unitree_install /opt/unitree_ws/install
 COPY --from=unitree-go-build /opt/unitree_install /opt/unitree_ws/install
 COPY --from=unitree-source /opt/go2-third-party /usr/share/doc/go2-third-party
+COPY LICENSE /usr/share/doc/go2/LICENSE
 
 COPY config/cyclonedds.xml.template /opt/go2-control/config/cyclonedds.xml.template
 COPY go2_control /opt/go2-control/go2_control

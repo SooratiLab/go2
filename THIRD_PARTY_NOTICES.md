@@ -57,8 +57,7 @@ Tan's earlier lab work:
 - the original perception and tracking path began as a port of the earlier
   `track_motion.py` pipeline and has since been extended substantially.
 
-Those earlier project checkouts do not contain a licence file. Confirm the
-copyright holder's permission before applying the repository's licence to the
-ported portions or publishing them. Research attribution in
-[`lidar/CITATIONS.md`](lidar/CITATIONS.md) is useful context, but attribution
-alone is not a software licence.
+Those earlier projects were produced for the Soorati Lab and are incorporated
+with permission under this repository's BSD-3-Clause licence. Their contribution
+is recorded in [Project provenance](CONTRIBUTORS.md), with research context in
+[`lidar/CITATIONS.md`](lidar/CITATIONS.md).

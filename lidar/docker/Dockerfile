@@ -105,6 +105,7 @@ RUN source /opt/ros/humble/setup.bash \
 COPY config/fastrtps_eth0_only.xml /opt/fastrtps_eth0_only.xml
 COPY config/cyclonedds_eth0.xml /opt/cyclonedds_eth0.xml
 COPY config/MID360_config.json.template /opt/MID360_config.json.template
+COPY LICENSE /usr/share/doc/go2/LICENSE
 COPY entrypoint.sh /opt/entrypoint.sh
 RUN chmod +x /opt/entrypoint.sh
 
