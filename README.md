@@ -1,0 +1,80 @@
+# Go2 research platform
+
+Software and operating guidance for the Soorati Lab's Unitree Go2 EDU robots.
+The repository keeps LiDAR perception, repeatable simulation, Jetson
+provisioning, and the guarded robot-control boundary together without coupling
+their dependencies or safety responsibilities.
+
+## Projects
+
+| Directory | Purpose |
+|---|---|
+| [`lidar/`](lidar/) | ROS 2 Humble LiDAR stack, online perception, offline evaluation, data export, and track-level multi-robot fusion |
+| [`simulation/`](simulation/) | MuJoCo Mid-360 scenarios with exact ground truth and automatic perception scoring |
+| [`provisioning/`](provisioning/) | Read-only Jetson audits, bounded Ansible provisioning, and recovery planning |
+| [`control/`](control/) | Read-only Go2 state monitoring and a disabled-by-default `StopMove` boundary |
+
+Each project has its own README, dependency files, and tests. A provisioning
+operator does not need the perception environment, and offline algorithm work
+does not require access to a robot.
+
+## Clone and choose a project
+
+For most users, clone the repository normally and enter the required directory:
+
+```bash
+git clone https://github.com/SooratiLab/go2.git
+cd go2/provisioning
+scripts/check
+```
+
+The tracked repository contains source and documentation, not recorded bags,
+generated point clouds, virtual environments, audit artifacts, or Jetson
+backups. A normal clone therefore remains small.
+
+Git sparse checkout is available when only one project should appear in the
+working tree:
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/SooratiLab/go2.git
+cd go2
+git sparse-checkout set provisioning
+```
+
+Root-level documentation remains available in a sparse checkout. Add another
+project later by listing both directories:
+
+```bash
+git sparse-checkout set provisioning control
+```
+
+## Project boundaries
+
+The projects integrate through explicit interfaces rather than importing each
+other's runtime environments:
+
+- LiDAR perception publishes ROS topics that the control boundary can consume.
+- Simulation runs the LiDAR algorithms from a neighbouring checkout path and
+  does not copy their source.
+- Provisioning manages machine state but does not start navigation or motion.
+- Control owns the final Unitree command format and leaves actuation disabled
+  unless an operator deliberately enables it for a bounded test.
+
+The documentation distinguishes physical Dog 2 results, recorded-data replay,
+exact-ground-truth simulation, and code paths that have not been validated on
+hardware. These evidence levels are not interchangeable.
+
+## Development checks
+
+Run checks from the project being changed:
+
+```bash
+(cd control && scripts/check)
+(cd provisioning && scripts/check)
+(cd lidar && uv run --locked pytest)
+(cd simulation && uv run python -m unittest discover -s tests)
+```
+
+Some integration checks build containers or process recorded data and are
+documented in the relevant project README.
+
