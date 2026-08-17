@@ -1,0 +1,80 @@
+<mujoco model="mid360_test_room">
+  <!--
+    Bounded indoor test scene for Mid-360 clustering verification.
+
+    Deliberately indoor (floor + walls + ceiling): the real reference session
+    this scenario mirrors (soton_indoor) was indoors, and an open-top room
+    lets ~40% of the upper-hemisphere rays escape, which would put the
+    per-scan point count well below the ~5-7k FastLIO output density the
+    perception pipeline was tuned against.
+
+    Coordinates: metres, z up. The lidar site sits at 0.5 m, an estimate of
+    the Go2 nape-mount height; refine against measured hardware later.
+    The walker is a mocap (kinematic) capsule driven by sim/scenarios.py;
+    its exact position at every scan is the ground truth.
+  -->
+  <option timestep="0.002"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="5 5 0.1" rgba="0.85 0.85 0.85 1"/>
+
+    <!-- 10 m x 10 m room, 2.5 m walls -->
+    <geom name="wall_north" type="box" size="5 0.05 1.25" pos="0 5 1.25" rgba="0.7 0.7 0.75 1"/>
+    <geom name="wall_south" type="box" size="5 0.05 1.25" pos="0 -5 1.25" rgba="0.7 0.7 0.75 1"/>
+    <geom name="wall_east" type="box" size="0.05 5 1.25" pos="5 0 1.25" rgba="0.7 0.7 0.75 1"/>
+    <geom name="wall_west" type="box" size="0.05 5 1.25" pos="-5 0 1.25" rgba="0.7 0.7 0.75 1"/>
+    <geom name="ceiling" type="box" size="5 5 0.05" pos="0 0 2.55" rgba="0.75 0.75 0.78 1"/>
+
+    <!-- Freestanding obstacles, kept clear of the walker's y=2.5 line -->
+    <geom name="box_a" type="box" size="0.3 0.3 0.4" pos="-2.0 -2.0 0.4" rgba="0.5 0.6 0.7 1"/>
+    <geom name="box_b" type="box" size="0.25 0.25 0.5" pos="2.5 0.5 0.5" rgba="0.5 0.6 0.7 1"/>
+
+    <!--
+      Scripted sensor mount at Go2 nape height (estimate). Stationary
+      scenarios hold this mocap body at the origin; moving scenarios drive it
+      along an exact trajectory without introducing physics/contact noise.
+    -->
+    <body name="lidar_mount" mocap="true" pos="0 0 0.5">
+      <site name="lidar_site"/>
+    </body>
+
+    <!--
+      Scripted person: capsule r=0.18 m, total height ~1.66 m, centre at
+      z=0.85 m so the feet rest near the floor. contype/conaffinity zero:
+      it is kinematic and must not participate in contact dynamics; rays
+      still hit it regardless.
+    -->
+    <body name="walker" mocap="true" pos="-4.5 2.5 0.85">
+      <geom name="walker_body" type="capsule" size="0.18"
+            fromto="0 0 -0.65 0 0 0.65"
+            contype="0" conaffinity="0" rgba="0.8 0.25 0.25 1"/>
+    </body>
+
+    <!--
+      Low-hazard regression object: a 0.30 m-tall box approximates the height
+      scale of a small animal or low wheel assembly without claiming an
+      articulated dog model. It follows the same scripted path as the walker
+      only in stationary_low_hazard; other scenarios park it below the floor.
+    -->
+    <body name="low_hazard" mocap="true" pos="-4.5 2.5 0.15">
+      <geom name="low_hazard_body" type="box" size="0.25 0.18 0.15"
+            contype="0" conaffinity="0" rgba="0.25 0.55 0.85 1"/>
+    </body>
+
+    <!--
+      Static 10-degree ramp guard. The 2 m half-length and 0.40 m centre
+      height put its lower edge at floor level. It is visible only in
+      moving_slope_empty; all other scenarios park the mocap body below the
+      floor. Quaternion ordering is MuJoCo w x y z.
+    -->
+    <body name="ramp" mocap="true" pos="0 0 0.40">
+      <geom name="ramp_surface" type="box" size="2.0 1.0 0.05"
+            quat="0.9961947 0 0.0871557 0"
+            contype="0" conaffinity="0" rgba="0.55 0.65 0.45 1"/>
+    </body>
+  </worldbody>
+</mujoco>
