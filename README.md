@@ -18,6 +18,17 @@ Each project has its own README, dependency files, and tests. A provisioning
 operator does not need the perception environment, and offline algorithm work
 does not require access to a robot.
 
+## Start here
+
+New maintainers should begin with [Getting started with a Go2](docs/getting-started.md).
+It routes common tasks through read-only inspection, offline validation, and
+stationary hardware checks before any configuration or actuation boundary.
+
+The [system overview](docs/system-overview.md) explains how the projects and
+their data contracts fit together. The [handover checklist](docs/handover-checklist.md)
+lists the machine, recovery, dataset, and acceptance records that must be kept
+outside this public repository.
+
 ## Clone and choose a project
 
 For most users, clone the repository normally and enter the required directory:
@@ -38,14 +49,15 @@ working tree:
 ```bash
 git clone --filter=blob:none --sparse https://github.com/SooratiLab/go2.git
 cd go2
-git sparse-checkout set provisioning
+git sparse-checkout set docs provisioning
 ```
 
-Root-level documentation remains available in a sparse checkout. Add another
-project later by listing both directories:
+Root files remain available automatically; `docs` keeps the shared newcomer
+and handover guides beside the selected project. Add another project later by
+listing all required directories:
 
 ```bash
-git sparse-checkout set provisioning control
+git sparse-checkout set docs provisioning control
 ```
 
 ## Project boundaries
@@ -78,3 +90,14 @@ python3 scripts/check_docs.py
 
 Some integration checks build containers or process recorded data and are
 documented in the relevant project README.
+
+## Licensing status
+
+The intended licence for repository-owned code is BSD-3-Clause. The final
+licence grant is waiting on confirmation of the copyright holder and permission
+for the portions ported from earlier lab projects. Do not assume that the
+absence of a root `LICENSE` file grants permission to redistribute the source.
+
+External dependencies keep their own terms. See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), especially before
+publishing the LiDAR container image.

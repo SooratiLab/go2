@@ -21,13 +21,17 @@ RUN apt-get update \
 # with the Go2. The exact revision is pinned so firmware-facing message
 # definitions cannot change silently between image builds. Unitree declares
 # CMake 3.5 compatibility; Humble's ARM64 exports need CMP0125's modern
-# find_library cache semantics.
+# find_library cache semantics. The runtime redistributes compiled Unitree
+# message packages, so retain the upstream BSD notice after the temporary
+# source checkout is removed.
 WORKDIR /opt/unitree_ws/src
 RUN git init /tmp/unitree_ros2 \
     && git -C /tmp/unitree_ros2 remote add origin \
          https://github.com/unitreerobotics/unitree_ros2.git \
     && git -C /tmp/unitree_ros2 fetch --depth 1 origin "${UNITREE_ROS2_COMMIT}" \
     && git -C /tmp/unitree_ros2 checkout --detach FETCH_HEAD \
+    && install -D -m 0644 /tmp/unitree_ros2/LICENSE \
+         /opt/go2-third-party/unitree_ros2-LICENSE \
     && cp -a /tmp/unitree_ros2/cyclonedds_ws/src/unitree/unitree_api \
          /opt/unitree_ws/src/unitree_api \
     && cp -a /tmp/unitree_ros2/cyclonedds_ws/src/unitree/unitree_go \
@@ -64,6 +68,7 @@ FROM unitree-source AS runtime
 
 COPY --from=unitree-api-build /opt/unitree_install /opt/unitree_ws/install
 COPY --from=unitree-go-build /opt/unitree_install /opt/unitree_ws/install
+COPY --from=unitree-source /opt/go2-third-party /usr/share/doc/go2-third-party
 
 COPY config/cyclonedds.xml.template /opt/go2-control/config/cyclonedds.xml.template
 COPY go2_control /opt/go2-control/go2_control

@@ -9,6 +9,11 @@ this repository. It deliberately excludes LiDAR processing, SLAM,
 navigation, GUI tools, computer vision and generic PyPI machine-learning
 dependencies.
 
+The upstream Unitree BSD licence is included in the image at
+`/usr/share/doc/go2-third-party/unitree_ros2-LICENSE`. See the root
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) before redistributing an
+image.
+
 ## When this project is useful
 
 This is an optional robot-facing boundary, not a prerequisite for offline

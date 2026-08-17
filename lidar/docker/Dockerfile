@@ -30,6 +30,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # reproduces a failure already encountered in the inherited Foxy setup.
 # ---------------------------------------------------------------------------
 RUN git clone --depth 1 https://github.com/Livox-SDK/Livox-SDK2.git /opt/Livox-SDK2 \
+    && install -D -m 0644 /opt/Livox-SDK2/LICENSE.txt \
+         /usr/share/doc/go2-third-party/Livox-SDK2-LICENSE.txt \
     && cmake -S /opt/Livox-SDK2 -B /opt/Livox-SDK2/build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build /opt/Livox-SDK2/build --parallel "$(nproc)" \
     && cmake --install /opt/Livox-SDK2/build \
@@ -43,12 +45,16 @@ RUN git clone --depth 1 https://github.com/Livox-SDK/Livox-SDK2.git /opt/Livox-S
 WORKDIR /opt/ros2_ws/src
 
 RUN git clone --depth 1 https://github.com/Livox-SDK/livox_ros_driver2.git \
+    && install -D -m 0644 livox_ros_driver2/LICENSE.txt \
+         /usr/share/doc/go2-third-party/livox_ros_driver2-LICENSE.txt \
     && cp livox_ros_driver2/package_ROS2.xml livox_ros_driver2/package.xml
 
 # Default branch is "ros2" -- pin it explicitly rather than relying on
 # whatever the default happens to be at clone time.
 RUN git clone --recursive --depth 1 --branch ros2 \
-      https://github.com/Ericsii/FAST_LIO_ROS2.git
+      https://github.com/Ericsii/FAST_LIO_ROS2.git \
+    && install -D -m 0644 FAST_LIO_ROS2/LICENSE \
+         /usr/share/doc/go2-third-party/FAST_LIO_ROS2-LICENSE
 
 # Unitree's small request-message package is needed only by the explicitly
 # enabled StopMove adapter. Fetch the exact revision mirrored under sdks/ in
@@ -60,6 +66,8 @@ RUN git init /tmp/unitree_ros2 \
          https://github.com/unitreerobotics/unitree_ros2.git \
     && git -C /tmp/unitree_ros2 fetch --depth 1 origin "${UNITREE_ROS2_COMMIT}" \
     && git -C /tmp/unitree_ros2 checkout FETCH_HEAD \
+    && install -D -m 0644 /tmp/unitree_ros2/LICENSE \
+         /usr/share/doc/go2-third-party/unitree_ros2-LICENSE \
     && cp -a /tmp/unitree_ros2/cyclonedds_ws/src/unitree/unitree_api \
          /opt/ros2_ws/src/unitree_api \
     && rm -rf /tmp/unitree_ros2

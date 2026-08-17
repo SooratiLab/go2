@@ -51,6 +51,12 @@ service in this file, so a bare `docker compose build`/`up` matches nothing
 and does nothing (Compose prints "No services to build" rather than an
 error, which is easy to miss).
 
+The image preserves upstream licence files under
+`/usr/share/doc/go2-third-party/` and retains the source used to build
+GPL-2.0 FAST_LIO_ROS2 under `/opt/ros2_ws/src/FAST_LIO_ROS2`. Read the root
+[`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) before publishing or
+redistributing it.
+
 ## Build
 
 ```bash
