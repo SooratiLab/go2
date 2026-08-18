@@ -88,7 +88,7 @@ jobs:
             type=match,pattern=control-v(\d+\.\d+),group=1
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/control-v') }}
           labels: |
-            org.opencontainers.image.source=https://github.com/SooratiLab/go2/tree/main/control
+            org.opencontainers.image.source=https://github.com/SooratiLab/go2
             org.opencontainers.image.description=Minimal ROS 2 Humble and CycloneDDS control boundary for Unitree Go2 EDU
 
       - name: Build and optionally publish image
