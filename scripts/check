@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_dir"
+
+echo "Checking Docker Compose configurations"
+docker compose -f sim/docker-compose.yml config --quiet
+DISPLAY=:0 XAUTHORITY=/tmp/go2-gazebo-check.xauth \
+  docker compose \
+    -f sim/docker-compose.yml \
+    -f sim/docker-compose.gui.yml \
+    config --quiet
+DISPLAY=:0 XAUTHORITY=/tmp/go2-gazebo-check.xauth \
+  docker compose \
+    -f sim/docker-compose.yml \
+    -f sim/docker-compose.gui.yml \
+    -f sim/docker-compose.nvidia.yml \
+    config --quiet
+
+echo "Checking Dockerfile"
+docker build --check -f sim/Dockerfile sim
+
+echo "Checking Python, XML, and shell syntax"
+python3 - <<'PY'
+import ast
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+root = Path.cwd()
+for path in root.glob('sim/ros2_ws/src/**/*.py'):
+    ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+
+xml_suffixes = {'.sdf', '.urdf', '.xacro', '.xml'}
+for path in root.glob('sim/ros2_ws/src/**/*'):
+    if path.is_file() and (path.suffix in xml_suffixes or path.name == 'package.xml'):
+        ET.parse(path)
+PY
+bash -n sim/entrypoint.sh scripts/check
+
+echo "Checking repository hygiene"
+git diff --check
+placeholder_pattern='dev@exa''mple\.com'
+private_doc_pattern='internship onboarding'' doc'
+host_path_pattern='/ho''me/[^ /]+'
+if rg -n -e "$placeholder_pattern" -e "$private_doc_pattern" \
+    -e "$host_path_pattern" README.md THIRD_PARTY_NOTICES.md sim scripts; then
+  echo "Found placeholder, private-document, or host-specific text" >&2
+  exit 1
+fi
+
+echo "Checks passed"

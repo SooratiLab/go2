@@ -9,8 +9,9 @@
     lidar, approximate 3D lidar, RGBD camera), world, and launch files.
     Built on top of the go2_description geometry package.
   </description>
-  <maintainer email="dev@example.com">go2-ros2-gazebo-docker</maintainer>
-  <license>Apache-2.0</license>
+  <maintainer email="Strawma@users.noreply.github.com">Ramis Bhatty</maintainer>
+  <author email="Strawma@users.noreply.github.com">Ramis Bhatty</author>
+  <license>BSD-3-Clause</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
@@ -21,7 +22,7 @@
   <exec_depend>ros2_controllers</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>joint_trajectory_controller</exec_depend>
-  <exec_depend>ign_ros2_control</exec_depend>
+  <exec_depend>gz_ros2_control</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
   <exec_depend>controller_manager</exec_depend>

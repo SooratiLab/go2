@@ -2,10 +2,9 @@
 <!--
   ros2_control hardware-interface declarations for Gazebo Sim (gz-sim / Fortress).
 
-  Uses the `ign_ros2_control` package, which is the package name/plugin naming
-  released for ROS 2 Humble + Gazebo Fortress (the gz_ros2_control repo keeps
-  this as a compatibility-named package on the `humble` branch; upstream is
-  migrating naming to `gz_ros2_control` in newer ROS distros/Gazebo versions).
+  Uses the current gz_ros2_control plugin names shipped for ROS 2 Humble and
+  Gazebo Fortress. The older ign_ros2_control names remain aliases, but emit a
+  runtime deprecation warning.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -32,7 +31,7 @@
 
   <ros2_control name="Go2GazeboSystem" type="system">
     <hardware>
-      <plugin>ign_ros2_control/IgnitionSystem</plugin>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
     </hardware>
     <xacro:go2_leg_ros2_control name="FL"/>
     <xacro:go2_leg_ros2_control name="FR"/>
@@ -41,7 +40,7 @@
   </ros2_control>
 
   <gazebo>
-    <plugin filename="ign_ros2_control-system" name="ign_ros2_control::IgnitionROS2ControlPlugin">
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
       <parameters>$(find go2_gz_sim)/config/go2_controllers.yaml</parameters>
     </plugin>
   </gazebo>

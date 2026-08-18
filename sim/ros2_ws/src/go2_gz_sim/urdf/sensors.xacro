@@ -1,8 +1,7 @@
 <?xml version="1.0"?>
 <!--
   Sensor definitions for Gazebo Sim (gz-sim / Fortress). Placement and
-  parameters are approximate stand-ins for the real Go2 Edu sensor suite
-  described in the internship onboarding doc:
+  parameters are approximate stand-ins for a Go2 Edu sensor suite:
 
     - 2D lidar: approximates the Go2's built-in planar lidar (utlidar).
     - 3D lidar: approximates a Livox MID-360 mounted in a 3D-printed
@@ -80,7 +79,7 @@
   </gazebo>
 
   <!-- ==================== 3D lidar (Livox MID-360 approximation) ====================
-       Real Livox Mid-360 specs (livoxtech.com/mid-360/specs):
+       Reference: https://www.livoxtech.com/mid-360/specs
          FOV: 360 deg horizontal, -7 deg to +52 deg vertical (NOT symmetric - biased upward)
          Range: 40m @ 10% reflectivity, 70m @ 80% reflectivity, 0.1m min
          Point density: "40-line" equivalent, 200,000 points/sec, 10Hz frame rate
@@ -113,9 +112,8 @@
     <parent link="trunk"/>
     <child link="lidar3d_link"/>
     <!-- Placed at the front edge of the back's flat top surface (nape
-         area), just before it narrows down into the neck/head. Still "on
-         the back" per the onboarding doc, just the front end of it rather
-         than the rear end. z was derived from trunk.dae's mesh vertices:
+         area), just before it narrows down into the neck/head. The z value
+         was derived from trunk.dae's mesh vertices:
          the flat back surface sits at z=0.0972 for x up to ~0.14, so the
          lidar's cylinder (radius 0.05, length 0.06) is centered at
          z=0.13 to rest on top of it with ~3mm clearance rather than

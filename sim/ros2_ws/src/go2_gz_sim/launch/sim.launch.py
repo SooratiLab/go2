@@ -4,7 +4,13 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    Command,
+    FindExecutable,
+    LaunchConfiguration,
+    PathJoinSubstitution,
+    PythonExpression,
+)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -13,6 +19,7 @@ from launch_ros.substitutions import FindPackageShare
 def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time', default=True)
     world = LaunchConfiguration('world', default='go2_world.sdf')
+    headless = LaunchConfiguration('headless')
 
     robot_description_content = Command(
         [
@@ -35,11 +42,18 @@ def generate_launch_description():
         [FindPackageShare('go2_gz_sim'), 'worlds', world]
     )
 
+    # Server-only mode is used by the default container so the simulation can
+    # run on machines without an X server. Rendering sensors still run in the
+    # Gazebo server and use Mesa unless a GPU override is selected.
+    gz_args = PythonExpression([
+        "'", world_path, " -r -v 2' + (' -s' if '", headless,
+        "'.lower() == 'true' else '')",
+    ])
     gz_sim = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             [PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py'])]
         ),
-        launch_arguments=[('gz_args', [world_path, ' -r -v 2'])],
+        launch_arguments=[('gz_args', gz_args)],
     )
 
     node_robot_state_publisher = Node(
@@ -105,10 +119,10 @@ def generate_launch_description():
     # Left-hand topic names below MUST match the gz-side topic names declared
     # in sensors.xacro (parameter_bridge maps 1:1 by name). Final ROS-side
     # topic names are then remapped (see `remappings` below) to match the
-    # REAL hardware's topic conventions from the internship onboarding doc:
-    #   - livox_ros_driver2 (real MID-360):    /livox/lidar, /livox/imu
-    #   - realsense2_camera (real D455):        /camera/color/image_raw,
-    #                                            /camera/depth/image_rect_raw
+    # public driver conventions used by livox_ros_driver2 and realsense-ros:
+    #   - MID-360 point cloud: /livox/lidar
+    #   - RGB-D images: /camera/color/image_raw and
+    #     /camera/depth/image_rect_raw
     # This keeps logic code written against these topic names portable
     # between this sim and the real Go2 Edu robots, even though the
     # underlying sensor models are only approximations.
@@ -141,6 +155,11 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('world', default_value='go2_world.sdf'),
+        DeclareLaunchArgument(
+            'headless',
+            default_value='false',
+            description='Run the Gazebo server without its graphical client',
+        ),
         gz_sim,
         bridge,
         node_robot_state_publisher,

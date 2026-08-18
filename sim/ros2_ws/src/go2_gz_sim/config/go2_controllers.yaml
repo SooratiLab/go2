@@ -31,6 +31,9 @@ joint_trajectory_controller:
     state_publish_rate: 100.0
     action_monitor_rate: 20.0
     allow_partial_joints_goal: true
+    # Pin the safe endpoint behaviour before the controller's upstream default
+    # changes. CHAMP sends position goals and does not need residual velocity.
+    allow_nonzero_velocity_at_trajectory_end: false
     constraints:
       stopped_velocity_tolerance: 0.05
       goal_time: 0.0

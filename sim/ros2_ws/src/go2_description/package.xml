@@ -11,7 +11,9 @@
     hardware interfaces - those live in the sibling go2_gz_sim package. See
     LICENSE.unitree_ros for the original upstream license (BSD-3-Clause).
   </description>
-  <maintainer email="dev@example.com">go2-ros2-gazebo-docker</maintainer>
+  <maintainer email="Strawma@users.noreply.github.com">Ramis Bhatty</maintainer>
+  <author>Unitree Robotics</author>
+  <author email="Strawma@users.noreply.github.com">Ramis Bhatty</author>
   <license>BSD-3-Clause</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
