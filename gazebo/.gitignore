@@ -1,0 +1,16 @@
+# ROS and Python build output
+/build/
+/install/
+/log/
+__pycache__/
+*.py[cod]
+
+# Local editor, display, and environment state
+.DS_Store
+.env
+.vscode/
+
+# Private maintenance notes
+/PLAN.md
+/TODO.md
+/NOTES.md

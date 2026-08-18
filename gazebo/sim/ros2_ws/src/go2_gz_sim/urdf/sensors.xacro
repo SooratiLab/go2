@@ -1,0 +1,178 @@
+<?xml version="1.0"?>
+<!--
+  Sensor definitions for Gazebo Sim (gz-sim / Fortress). Placement and
+  parameters are approximate stand-ins for a Go2 Edu sensor suite:
+
+    - 2D lidar: approximates the Go2's built-in planar lidar (utlidar).
+    - 3D lidar: approximates a Livox MID-360 mounted in a 3D-printed
+      enclosure on the back. gz-sim's gpu_lidar cannot reproduce Livox's
+      real non-repetitive scan pattern; this is a generic spinning-lidar
+      approximation only.
+    - RGBD camera: approximates an Intel RealSense D455, attached to the
+      existing `front_camera` link already defined in go2_description's
+      robot.xacro.
+
+  All poses/frame placements below are estimates, not measurements from the
+  physical robots, and should be refined against real hardware later.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ============================== IMU ============================== -->
+  <!-- imu_link is defined in go2_description/xacro/robot.xacro -->
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>200</update_rate>
+      <topic>imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- ========================= 2D planar lidar ========================= -->
+  <link name="lidar_link">
+    <inertial>
+      <mass value="0.05"/>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <cylinder radius="0.03" length="0.03"/>
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.03" length="0.03"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="trunk"/>
+    <child link="lidar_link"/>
+    <!-- approximate: top-front of the robot, near the head -->
+    <origin rpy="0 0 0" xyz="0.28 0 0.06"/>
+  </joint>
+
+  <gazebo reference="lidar_link">
+    <sensor name="lidar_2d" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.1</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ==================== 3D lidar (Livox MID-360 approximation) ====================
+       Reference: https://www.livoxtech.com/mid-360/specs
+         FOV: 360 deg horizontal, -7 deg to +52 deg vertical (NOT symmetric - biased upward)
+         Range: 40m @ 10% reflectivity, 70m @ 80% reflectivity, 0.1m min
+         Point density: "40-line" equivalent, 200,000 points/sec, 10Hz frame rate
+         Scan pattern: non-repetitive ("flower"/rosette), NOT a fixed rotating grid
+
+       gz-sim's gpu_lidar sensor only supports a fixed horizontal x vertical grid
+       scan (no non-repetitive pattern support), so this is a coverage/range/FOV
+       match, not a scan-pattern match. discoverse-dev/MuJoCo-LiDAR (MIT
+       license) has a dedicated Livox Mid-360 rosette-pattern generator if
+       exact scan-pattern fidelity is ever needed. -->
+  <link name="lidar3d_link">
+    <inertial>
+      <mass value="0.32"/>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0002" iyz="0" izz="0.0002"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <cylinder radius="0.05" length="0.06"/>
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.05" length="0.06"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="lidar3d_joint" type="fixed">
+    <parent link="trunk"/>
+    <child link="lidar3d_link"/>
+    <!-- Placed at the front edge of the back's flat top surface (nape
+         area), just before it narrows down into the neck/head. The z value
+         was derived from trunk.dae's mesh vertices:
+         the flat back surface sits at z=0.0972 for x up to ~0.14, so the
+         lidar's cylinder (radius 0.05, length 0.06) is centered at
+         z=0.13 to rest on top of it with ~3mm clearance rather than
+         floating above it. -->
+    <origin rpy="0 0 0" xyz="0.10 0 0.13"/>
+  </joint>
+
+  <gazebo reference="lidar3d_link">
+    <sensor name="lidar_3d" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <topic>livox/lidar</topic>
+      <gz_frame_id>lidar3d_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <!-- Real Mid-360: -7 deg to +52 deg (59 deg total), "40-line" density -->
+            <samples>40</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.12217</min_angle>  <!-- -7 deg -->
+            <max_angle>0.90757</max_angle>   <!-- +52 deg -->
+          </vertical>
+        </scan>
+        <range>
+          <min>0.1</min>
+          <max>40.0</max>  <!-- matches real 40m @ 10% reflectivity figure -->
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ==================== RGBD camera (RealSense D455 stand-in) ==================== -->
+  <!-- front_camera link is defined in go2_description/xacro/robot.xacro -->
+  <gazebo reference="front_camera">
+    <sensor name="front_rgbd_camera" type="rgbd_camera">
+      <always_on>true</always_on>
+      <update_rate>15</update_rate>
+      <topic>camera</topic>
+      <gz_frame_id>front_camera</gz_frame_id>
+      <camera>
+        <horizontal_fov>1.211</horizontal_fov> <!-- ~D455 87 deg HFOV -->
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.1</near>
+          <far>20.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+</robot>

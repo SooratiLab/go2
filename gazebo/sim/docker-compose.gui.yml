@@ -1,0 +1,11 @@
+services:
+  go2-gz-sim:
+    command: ["ros2", "launch", "go2_gz_sim", "sim.launch.py", "headless:=false"]
+    environment:
+      DISPLAY: ${DISPLAY:?DISPLAY must be set for the Gazebo GUI}
+      LIBGL_ALWAYS_SOFTWARE: ${LIBGL_ALWAYS_SOFTWARE:-1}
+      QT_X11_NO_MITSHM: "1"
+      XAUTHORITY: /root/.Xauthority
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${XAUTHORITY:?XAUTHORITY must name a readable X11 authority file}:/root/.Xauthority:ro
