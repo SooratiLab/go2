@@ -2,9 +2,9 @@
 
 ## Scope and ownership
 
-- Keep `lidar`, `simulation`, `provisioning`, and `control` independently
-  usable. Do not introduce a shared runtime dependency merely because the
-  projects now share a repository.
+- Keep `lidar`, `simulation`, `gazebo`, `provisioning`, and `control`
+  independently usable. Do not introduce a shared runtime dependency merely
+  because the projects now share a repository.
 - Integrate projects through documented ROS topics, file formats, container
   interfaces, or operator procedures.
 - Treat external SDKs, previous projects, recorded bags, and generated outputs

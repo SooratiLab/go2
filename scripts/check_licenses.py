@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that Docker-context licence copies match the repository licence."""
+"""Check that component and Docker-context licence copies match the root."""
 
 from pathlib import Path
 
@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_LICENSE = ROOT / "LICENSE"
 IMAGE_LICENSES = (
     ROOT / "control" / "LICENSE",
+    ROOT / "gazebo" / "LICENSE",
     ROOT / "lidar" / "docker" / "LICENSE",
 )
 
@@ -24,7 +25,7 @@ def main() -> int:
             print(f"{path} does not match LICENSE")
         return 1
 
-    print("Docker-context licence copies match LICENSE")
+    print("Component and Docker-context licence copies match LICENSE")
     return 0
 
 

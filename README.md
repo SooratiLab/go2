@@ -1,9 +1,9 @@
 # Go2 research platform
 
 Software and operating guidance for the Soorati Lab's Unitree Go2 EDU robots.
-The repository keeps LiDAR perception, repeatable simulation, Jetson
-provisioning, and the guarded robot-control boundary together without coupling
-their dependencies or safety responsibilities.
+The repository keeps LiDAR perception, two complementary simulation paths,
+Jetson provisioning, and the guarded robot-control boundary together without
+coupling their dependencies or safety responsibilities.
 
 ## Projects
 
@@ -11,6 +11,7 @@ their dependencies or safety responsibilities.
 |---|---|
 | [`lidar/`](lidar/) | ROS 2 Humble LiDAR stack, online perception, offline evaluation, data export, and track-level multi-robot fusion |
 | [`simulation/`](simulation/) | MuJoCo Mid-360 scenarios with exact ground truth and automatic perception scoring |
+| [`gazebo/`](gazebo/) | Dockerised Go2 Gazebo simulation with ROS 2 control, CHAMP locomotion, and approximate onboard sensors |
 | [`provisioning/`](provisioning/) | Read-only Jetson audits, bounded Ansible provisioning, and recovery planning |
 | [`control/`](control/) | Read-only Go2 state monitoring and a disabled-by-default `StopMove` boundary |
 
@@ -67,8 +68,10 @@ The projects integrate through explicit interfaces rather than importing each
 other's runtime environments:
 
 - LiDAR perception publishes ROS topics that the control boundary can consume.
-- Simulation runs the LiDAR algorithms from a neighbouring checkout path and
-  does not copy their source.
+- MuJoCo simulation runs the LiDAR algorithms from the neighbouring `lidar/`
+  directory and does not copy their source.
+- Gazebo provides a ROS-facing integration environment but does not claim
+  exact Mid-360 scan patterns or physical Go2 controller behaviour.
 - Provisioning manages machine state but does not start navigation or motion.
 - Control owns the final Unitree command format and leaves actuation disabled
   unless an operator deliberately enables it for a bounded test.
@@ -86,6 +89,7 @@ Run checks from the project being changed:
 (cd provisioning && scripts/check)
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
+(cd gazebo && scripts/check)
 python3 scripts/check_docs.py
 python3 scripts/check_licenses.py
 ```

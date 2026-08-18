@@ -14,6 +14,7 @@ in the component documentation.
 | Recover or reimage a Jetson | `provisioning/` | [JetPack upgrade and recovery](../provisioning/docs/jetpack-upgrade.md) |
 | Work on perception without a robot | `lidar/` | [Offline evaluation](../lidar/README.md#offline-evaluating-the-tracking-pipeline-against-recorded-data) |
 | Run repeatable perception scenarios | `simulation/` | [Local workflow](../simulation/README.md#local-workflow) |
+| Develop against simulated Go2 ROS topics | `gazebo/` | [Gazebo quick start](../gazebo/README.md#quick-start) |
 | Use a physical Mid-360 | `lidar/` | [First live run](../lidar/docker/README.md#first-live-run-on-a-go2-jetson) |
 | Observe Go2 DDS state | `control/` | [Read-only first run](../control/README.md#read-only-first-run) |
 | Connect a stop request to the robot boundary | `control/` | [Stop arbitration and adapter](../control/README.md#stop-arbitration-and-adapter) |
@@ -53,6 +54,7 @@ python3 scripts/check_docs.py
 (cd provisioning && scripts/check)
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
+(cd gazebo && scripts/check)
 ```
 
 Docker builds and live integration checks take longer and are documented in
@@ -78,17 +80,22 @@ Store it with the maintenance record rather than committing it.
 Prefer the lowest evidence level that can answer the current question:
 
 1. Run unit tests for a code change.
-2. Use simulation when exact object position and repeatability matter.
-3. Use an exported session for perception tuning on real sensor data.
-4. Replay a user-supplied ROS bag through FastLIO to test the ROS pipeline.
-5. Use a stationary dog for network, DDS, and physical-sensor checks.
-6. Plan moving-dog or enabled-actuation trials as separate supervised tests.
+2. Use MuJoCo simulation when exact object position and repeatability matter.
+3. Use Gazebo when ROS topic, controller, or approximate sensor integration
+   matters.
+4. Use an exported session for perception tuning on real sensor data.
+5. Replay a user-supplied ROS bag through FastLIO to test the ROS pipeline.
+6. Use a stationary dog for network, DDS, and physical-sensor checks.
+7. Plan moving-dog or enabled-actuation trials as separate supervised tests.
 
 Recorded bags and generated point clouds are not part of the repository. The
 [LiDAR export workflow](../lidar/export/README.md) converts a supplied ROS bag
 to the PCD and pose format used by offline evaluation. The
 [simulation matrix](../simulation/README.md#local-workflow) supplies exact
 ground truth, but its results must not be presented as physical-robot evidence.
+The [Gazebo simulation](../gazebo/README.md) supplies a broader ROS graph and
+quadruped model, but its sensor placement, dynamics, and control remain
+approximations.
 
 ## First physical checks
 
@@ -111,6 +118,7 @@ or vice versa. Start in the component that owns the failing boundary:
 - boot, accounts, Wi-Fi, Docker, or recovery: `provisioning/`;
 - Livox packets, FastLIO, perception, replay, or recording: `lidar/`;
 - scenario generation or ground-truth scoring: `simulation/`;
+- simulated ROS topics, Gazebo sensors, or CHAMP locomotion: `gazebo/`;
 - Unitree DDS state or the final stop boundary: `control/`.
 
 The [system overview](system-overview.md) shows the boundaries and expected

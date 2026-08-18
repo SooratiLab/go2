@@ -1,6 +1,6 @@
 # System overview
 
-The repository covers four related jobs around the Go2 research platform. The
+The repository covers five related jobs around the Go2 research platform. The
 projects share documented interfaces, but they do not share one Python or ROS
 runtime.
 
@@ -48,6 +48,14 @@ ground-truth files. It calls the LiDAR perception code from the neighbouring
 `lidar/` directory, so it can test the maintained algorithm without copying
 that source into a second package.
 
+`gazebo/` serves a different purpose. It runs an articulated Go2 model with
+ROS 2 control, CHAMP locomotion, and simulated IMU, lidar, and RGB-D topics.
+This is useful when the ROS graph or controller integration matters more than
+exact perception scoring. Its Mid-360 stand-in uses a regular grid, and its
+sensor poses and dynamics are estimates. Gazebo results therefore do not
+replace the exact ground truth from `simulation/` or evidence from a physical
+sensor.
+
 The point-cloud files use millimetres. Poses and reported object positions use
 metres. Preserve those units and the documented coordinate frames when adding
 a producer or consumer.
@@ -91,6 +99,7 @@ Every result should say where its evidence came from:
 |---|---|---|
 | Unit test | Behaviour of isolated maintained logic | Container, DDS, sensor, or robot compatibility |
 | Exact-ground-truth simulation | Repeatable geometry and scoring in the modelled scenes | Performance on physical surfaces or a moving dog |
+| Gazebo integration simulation | ROS topics, approximate sensors, and simulated joint-control flow | Physical sensor fidelity or Unitree firmware behaviour |
 | Exported recording | Behaviour on previously captured sensor data | Live timing or current hardware configuration |
 | ROS bag replay | Container and ROS data flow through FastLIO | Physical Livox networking or field behaviour |
 | Stationary hardware | Current sensor, DDS, and compute path on one dog | Moving-platform detection or two-dog operation |

@@ -26,13 +26,24 @@ The current LiDAR Dockerfile follows the `master` or `ros2` branch tip for
 three of these projects. Pin their reviewed commits before publishing a stable
 image so its corresponding source can be identified later.
 
+## Vendored Gazebo components
+
+`gazebo/` contains BSD-licensed CHAMP packages and an adapted Unitree Go2
+description because they are built as part of its ROS workspace. Their file
+boundaries, copyright holders, embedded licence copies, and verified source
+revisions are recorded in
+[`gazebo/THIRD_PARTY_NOTICES.md`](gazebo/THIRD_PARTY_NOTICES.md). Do not apply
+the repository copyright notice in place of those upstream notices.
+
 ## Installed and optional dependencies
 
 The lock files and container definitions install many normal Python, ROS, and
 Ubuntu packages. Their package metadata and licence files remain authoritative.
 Two prominent simulation dependencies are
 [MuJoCo](https://github.com/google-deepmind/mujoco), under Apache-2.0, and
-[MuJoCo-LiDAR](https://github.com/discoverse-dev/MuJoCo-LiDAR), under MIT.
+[MuJoCo-LiDAR](https://github.com/discoverse-dev/MuJoCo-LiDAR), under MIT. The
+Gazebo image installs ROS 2 Humble, Gazebo Fortress, ros2_control, and their
+Ubuntu dependencies, each under its package's own terms.
 
 The provisioning documentation can optionally use the external
 [`8821au-20210708`](https://github.com/morrownr/8821au-20210708) Wi-Fi driver,

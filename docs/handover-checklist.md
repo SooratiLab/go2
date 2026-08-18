@@ -6,7 +6,7 @@ known without putting credentials, machine reports, or research data in Git.
 
 ## Repository
 
-- [ ] The maintainer can clone `SooratiLab/go2` and find the four projects from
+- [ ] The maintainer can clone `SooratiLab/go2` and find the five projects from
   the root README.
 - [ ] The maintained checks pass on a clean checkout, or known failures have a
   dated issue with enough output to reproduce them.
@@ -16,6 +16,8 @@ known without putting credentials, machine reports, or research data in Git.
   notices and source obligations of included third-party software.
 - [ ] Public docs contain no local sibling paths, credentials, private dataset
   links, or references that assume access to an inherited repository.
+- [ ] The maintainer understands when to use exact-ground-truth MuJoCo
+  simulation and when to use the ROS-facing Gazebo simulation.
 
 ## One record per dog
 
