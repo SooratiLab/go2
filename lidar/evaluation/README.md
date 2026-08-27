@@ -1,4 +1,4 @@
-# evaluation
+# LiDAR evaluation
 
 Visual and numeric comparison between Kei's offline `track_motion.py` pipeline
 from the earlier `lidar-perception` project and the current

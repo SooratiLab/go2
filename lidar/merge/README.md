@@ -1,4 +1,4 @@
-# merge
+# Multi-robot track fusion
 
 Fuses two dogs' independently-tracked objects into a single shared-frame
 track log, instead of merging raw point clouds. This is Phase 3

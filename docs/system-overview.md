@@ -4,6 +4,21 @@ The repository covers five related jobs around the Go2 research platform. The
 projects share documented interfaces, but they do not share one Python or ROS
 runtime.
 
+## Where each component runs
+
+| Component | Normal environment | Hardware required |
+|---|---|---|
+| `lidar/` | ROS 2 Humble containers for live/replay/export; locked `uv` environment for offline evaluation | Only for live Mid-360 or robot trials |
+| `simulation/` | Locked `uv` environment or its Docker image | No |
+| `gazebo/` | ROS 2 Humble and Gazebo Fortress container | No; GPU is optional for the GUI |
+| `provisioning/` | Containerised Ansible controller | A Jetson only for audit or a selected maintenance stage |
+| `control/` | ROS 2 Humble container | A Go2 only for DDS or enabled-actuation checks |
+
+Native ROS 2 is not a development-host dependency. Jetson recovery is the
+exception to the otherwise distribution-independent host workflow because the
+pinned custom BSP tools require a separately validated x86-64 Ubuntu recovery
+environment.
+
 ## Runtime data flow
 
 ```text
@@ -28,6 +43,12 @@ requests and is the only project that needs to form Unitree commands.
 
 The adapter is disabled by default and does not command motion to resume. A
 missing, stale, or true safety input requests a stop at the final boundary.
+
+The LiDAR-local adapter and the shared control boundary coexist at present.
+The former proves the LiDAR decision path end to end; the latter is the design
+for arbitrating several independent stop producers. They are not automatically
+wired together in the current Compose files. See the dated
+[project status](project-status.md) before changing that boundary.
 
 ## Offline and simulation paths
 
@@ -124,3 +145,7 @@ A handover therefore needs both this repository and an access-controlled record
 of the current robots, datasets, backups, and credentials. Those records have
 different owners and retention requirements and should not be copied into a
 public repository.
+
+The [external data archive](external-data-archive.md) defines the data-only
+layout, and the [handover checklist](handover-checklist.md) covers the records
+that belong in the lab's maintenance and credential systems.

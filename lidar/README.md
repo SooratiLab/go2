@@ -16,8 +16,10 @@ Kei's pipeline records LiDAR data in the field with two Unitree Go2 EDU
 robots (each with a Livox Mid-360), then processes it entirely offline
 afterwards: ROS 2 Foxy on the Jetsons for recording, then a laptop replays
 the bag through FastLIO and runs a Python/Open3D pipeline for detection,
-tracking, and rendering. Full detail on that pipeline lives in the two
-repos above.
+tracking, and rendering. The inherited lab projects are summarised in
+[Project provenance](../CONTRIBUTORS.md) and
+[Third-party notices](../THIRD_PARTY_NOTICES.md). Their recorded data and
+working copies are not required for a fresh clone.
 
 This project continues that work in two directions:
 
@@ -138,13 +140,15 @@ The monorepo keeps each part independently usable:
 | Project | Role | When to use it |
 |---|---|---|
 | [`simulation`](../simulation/) | MuJoCo Mid-360 testbed with exact object ground truth | Repeatable perception correctness tests and scenario sweeps |
+| [`gazebo`](../gazebo/) | ROS-facing Go2 simulation with approximate sensors and locomotion | Topic, controller, and broader ROS integration work |
 | [`provisioning`](../provisioning/) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
 | [`control`](../control/) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
 
-Simulation provides controlled LiDAR scenes and ground truth for algorithm
-scoring. Provisioning owns machine state and recovery; control owns the final
-robot-facing safety boundary. None of these supporting projects is required for
-offline evaluation.
+MuJoCo simulation provides controlled LiDAR scenes and exact ground truth for
+algorithm scoring. Gazebo provides approximate sensors and a broader ROS graph.
+Provisioning owns machine state and recovery; control owns the intended final
+robot-facing safety boundary. None of these supporting projects is required
+for offline evaluation.
 
 ## Usage
 

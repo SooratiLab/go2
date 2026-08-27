@@ -16,8 +16,12 @@ known without putting credentials, machine reports, or research data in Git.
   notices and source obligations of included third-party software.
 - [ ] Public docs contain no local sibling paths, credentials, private dataset
   links, or references that assume access to an inherited repository.
+- [ ] `python3 scripts/check_docs.py` passes, including tracked-target and
+  section-anchor validation.
 - [ ] The maintainer understands when to use exact-ground-truth MuJoCo
   simulation and when to use the ROS-facing Gazebo simulation.
+- [ ] The dated [project status](project-status.md) matches the latest accepted
+  hardware, replay, and simulation evidence.
 
 ## One record per dog
 
@@ -104,3 +108,7 @@ The outgoing and incoming maintainers should complete one read-only audit, one
 offline test, and one stationary live smoke test together. End the session by
 stopping containers, preserving the reports, restoring disabled actuation, and
 recording anything that differed from the written procedure.
+
+For future project imports, also walk through the provenance, environment,
+interface, safety, and documentation requirements in
+[CONTRIBUTING.md](../CONTRIBUTING.md).

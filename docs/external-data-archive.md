@@ -1,9 +1,8 @@
 # External data archive
 
 The Git repository intentionally excludes recorded bags, exported point
-clouds, generated results, machine audits, credentials, and recovery images.
-A fresh workstation therefore needs a separately controlled data archive for
-reproducing physical experiments and completing hardware handover.
+clouds, and generated results. A fresh workstation therefore needs a separately
+controlled data archive for reproducing physical experiments.
 
 ## Recommended layout
 
@@ -16,16 +15,14 @@ go2-handover-YYYY-MM-DD/
   data/
     rosbags/
     lidar-perception/
-  handover/
-    reports/
-    presentation-source/
-    working-tree/
 ```
 
 `README.md` is the human entry point. It should identify the owner, access
 classification, source repository commits, archive creation date, and the
 relationship between each raw bag, exported session, reference result, and
 reported figure. It must also flag recordings of people or sensitive spaces.
+Source code, reports, local working notes, package caches, and machine backups
+belong elsewhere.
 
 Preserve raw inputs even when derived exports are included. Exact exported
 PCDs and reference tracks are valuable for reproducing reported results, but

@@ -19,18 +19,23 @@ Each project has its own README, dependency files, and tests. A provisioning
 operator does not need the perception environment, and offline algorithm work
 does not require access to a robot.
 
-## Start here
+## Documentation
 
-New maintainers should begin with [Getting started with a Go2](docs/getting-started.md).
-It routes common tasks through read-only inspection, offline validation, and
-stationary hardware checks before any configuration or actuation boundary.
+The [documentation home](docs/README.md) provides reading paths for new
+students, perception work, physical-robot operation, and repository
+maintenance. These are the main shared guides:
 
-The [system overview](docs/system-overview.md) explains how the projects and
-their data contracts fit together. The [handover checklist](docs/handover-checklist.md)
-lists the machine, recovery, dataset, and acceptance records that must be kept
-outside this public repository. The [external data archive](docs/external-data-archive.md)
-guide defines a restorable folder layout and checksum workflow for those
-records.
+| Guide | Use it for |
+|---|---|
+| [Getting started](docs/getting-started.md) | Fresh-host setup and the safest first workflow for each task |
+| [System overview](docs/system-overview.md) | Runtime ownership, topics, data formats, networks, and evidence levels |
+| [Project status](docs/project-status.md) | What has been demonstrated, important limitations, and the next work |
+| [Troubleshooting](docs/troubleshooting.md) | Locating a failure before entering a component-specific guide |
+| [Handover checklist](docs/handover-checklist.md) | Robot, recovery, dataset, and acceptance records kept outside Git |
+
+Detailed setup and operation remain in the README beside each component. See
+[CONTRIBUTING.md](CONTRIBUTING.md) before importing another lab project or
+changing an interface shared between components.
 
 ## Clone and choose a project
 
@@ -94,8 +99,10 @@ other's runtime environments:
   unless an operator deliberately enables it for a bounded test.
 
 The documentation distinguishes physical Dog 2 results, recorded-data replay,
-exact-ground-truth simulation, and code paths that have not been validated on
-hardware. These evidence levels are not interchangeable.
+exact-ground-truth simulation, Gazebo integration, and code paths that have not
+been validated on hardware. These evidence levels are not interchangeable.
+The dated [project status](docs/project-status.md) is the quickest way to see
+the present validation boundary.
 
 ## Development checks
 

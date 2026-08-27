@@ -1,4 +1,4 @@
-# go2-lidar-humble
+# Go2 LiDAR on ROS 2 Humble
 
 Containerised build of the Go2 Mid-360 LiDAR stack -- `livox_ros_driver2` +
 `FAST_LIO_ROS2` -- on ROS 2 Humble. Replaces the inherited manual setup

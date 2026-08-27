@@ -1,4 +1,4 @@
-# export
+# ROS bag export
 
 Ports the `export_fastlio.py` workflow from the earlier `ros2-go2` project into
 a `docker-compose` service alongside this project's containerised Humble FastLIO

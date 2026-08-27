@@ -1,4 +1,4 @@
-# perception
+# Online LiDAR perception
 
 Live/online counterpart to `track_motion.py` from the earlier
 `lidar-perception` project.

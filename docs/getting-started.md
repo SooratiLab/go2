@@ -5,6 +5,10 @@ Go2. It starts with inspection and offline checks. Configuration changes,
 physical actuation, and Jetson flashing each have a separate safety boundary
 in the component documentation.
 
+For a map of all guides and audience-specific reading paths, see the
+[documentation home](README.md). Check the dated
+[project status](project-status.md) before planning a hardware experiment.
+
 ## Prepare a development host
 
 The shared host requirements are Linux, Git, Docker Engine with the Compose
@@ -83,6 +87,9 @@ Docker builds and live integration checks take longer and are documented in
 the relevant project. A passing unit suite shows that the checked-out logic is
 internally consistent; it does not prove that DDS, network interfaces, sensor
 addresses, or firmware match a particular dog.
+
+If this baseline fails, use the shared [troubleshooting guide](troubleshooting.md)
+to identify the owning component before changing configuration.
 
 With one dog directly connected, build the provisioning controller and
 capture a read-only report:

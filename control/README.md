@@ -122,10 +122,12 @@ requests. With the shipped configuration it is a dry run:
 docker compose --profile control up stop-arbiter stop-adapter
 ```
 
-In a second ROS 2 environment on the same DDS domain, publish a test request:
+Start the tools container on the same DDS domain, then publish a test request
+without installing ROS 2 on the host:
 
 ```bash
-ros2 topic pub --once /go2_control/stop/perception \
+docker compose --profile tools up -d tools
+docker compose exec tools ros2 topic pub --once /go2_control/stop/perception \
   std_msgs/msg/Bool '{data: true}'
 ```
 
@@ -133,6 +135,12 @@ The arbiter output appears on `/go2_control/stop_requested`. The adapter
 should report `would_send_stop_move`, with JSON status on
 `/go2_control/actuation_status`. Dry-run mode does not create a publisher for
 `/api/sport/request`.
+
+Stop the tools container when inspection is complete:
+
+```bash
+docker compose --profile tools down
+```
 
 Every configured input must be fresh and false before the arbiter clears its
 output. Any true, missing or stale input requests a stop. This is deliberate:
