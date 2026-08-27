@@ -5,6 +5,25 @@ Go2. It starts with inspection and offline checks. Configuration changes,
 physical actuation, and Jetson flashing each have a separate safety boundary
 in the component documentation.
 
+## Prepare a development host
+
+The shared host requirements are Linux, Git, Docker Engine with the Compose
+plugin, Python 3, and uv. Native ROS 2 is not part of the development-host
+setup. ROS 2 Humble, `rclpy`, colcon workspaces, and ROS apt packages stay in
+the project containers.
+
+```bash
+git clone https://github.com/SooratiLab/go2.git
+cd go2
+scripts/check_host
+```
+
+This baseline is distribution-independent within Linux and supports Ubuntu
+22.04 or 24.04. Hardware networking still uses Linux host networking and the
+component-specific tools named below. Jetson flashing is a separate recovery
+operation with narrower host compatibility; preserve a validated Ubuntu 22.04
+recovery route before upgrading the main workstation.
+
 ## Choose the job first
 
 | Goal | Project | First document |
@@ -49,12 +68,15 @@ component checks that do not require a robot:
 ```bash
 git clone https://github.com/SooratiLab/go2.git
 cd go2
+scripts/check_host
 python3 scripts/check_docs.py
 (cd control && scripts/check)
+(cd provisioning && scripts/build-control)  # required once on a fresh clone
 (cd provisioning && scripts/check)
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
 (cd gazebo && scripts/check)
+python3 -m unittest discover -s scripts/tests
 ```
 
 Docker builds and live integration checks take longer and are documented in

@@ -52,6 +52,7 @@ Low-level motor control is intentionally not included.
 ## Requirements
 
 - An ARM64 or x86-64 Linux host with Docker Engine and Docker Compose.
+- [`uv`](https://docs.astral.sh/uv/) for the ROS-free policy tests.
 - A Unitree Go2 with the DDS secondary-development interface enabled.
 - Host networking; Docker bridge networking is not suitable for DDS
   discovery on the robot-facing interface.
@@ -235,7 +236,8 @@ scripts/check
 ```
 
 This validates the shell scripts, compiles the Python sources, runs the pure
-policy tests and renders the Compose configuration. Building the image is a
+policy tests in the locked uv environment and renders the Compose
+configuration. It does not import ROS from the host. Building the image is a
 separate check because it requires network access to Ubuntu, ROS and GitHub
 package sources.
 

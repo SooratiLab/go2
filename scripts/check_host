@@ -1,0 +1,49 @@
+#!/bin/sh
+
+set -eu
+
+missing=0
+
+require_command()
+{
+    if command -v "$1" >/dev/null 2>&1; then
+        printf '%-14s %s\n' "$1" "$(command -v "$1")"
+    else
+        printf '%-14s %s\n' "$1" "missing" >&2
+        missing=1
+    fi
+}
+
+if [ "$(uname -s)" != Linux ]; then
+    echo "This project requires a Linux host for host networking and hardware access." >&2
+    exit 1
+fi
+
+echo "Required host tools"
+require_command git
+require_command docker
+require_command uv
+require_command python3
+
+if [ "$missing" -ne 0 ]; then
+    exit 1
+fi
+
+if ! docker compose version; then
+    echo "Docker is installed without the Compose plugin." >&2
+    exit 1
+fi
+
+if ! docker info >/dev/null 2>&1; then
+    echo "The Docker daemon is unavailable to the current account." >&2
+    exit 1
+fi
+
+python3 --version
+uv --version
+
+if command -v ros2 >/dev/null 2>&1; then
+    echo "Native ROS 2 detected but not required; ROS commands run in project containers."
+fi
+
+echo "Host baseline is ready. Hardware workflows may require the optional tools documented for that component."

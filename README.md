@@ -28,17 +28,34 @@ stationary hardware checks before any configuration or actuation boundary.
 The [system overview](docs/system-overview.md) explains how the projects and
 their data contracts fit together. The [handover checklist](docs/handover-checklist.md)
 lists the machine, recovery, dataset, and acceptance records that must be kept
-outside this public repository.
+outside this public repository. The [external data archive](docs/external-data-archive.md)
+guide defines a restorable folder layout and checksum workflow for those
+records.
 
 ## Clone and choose a project
 
-For most users, clone the repository normally and enter the required directory:
+The common host baseline is Linux, Git, Docker Engine with the Compose plugin,
+Python 3, and uv. ROS 2 Humble is deliberately not installed on the host; all
+ROS commands and apt packages run in the component containers. This keeps the
+normal development workflow independent of the host Linux distribution and
+works on both Ubuntu 22.04 and 24.04.
+
+For most users, clone the repository normally, verify the host, and enter the
+required directory:
 
 ```bash
 git clone https://github.com/SooratiLab/go2.git
-cd go2/provisioning
-scripts/check
+cd go2
+scripts/check_host
+(cd provisioning && scripts/build-control)
+(cd provisioning && scripts/check)
 ```
+
+Jetson recovery is the intentional exception. The pinned custom BSP workflow
+has narrower x86-64 Ubuntu host requirements, documented in
+[`provisioning/docs/jetpack-upgrade.md`](provisioning/docs/jetpack-upgrade.md).
+Keep access to a validated recovery host or bootable recovery drive before
+changing the main workstation OS.
 
 The tracked repository contains source and documentation, not recorded bags,
 generated point clouds, virtual environments, audit artifacts, or Jetson
@@ -85,11 +102,14 @@ hardware. These evidence levels are not interchangeable.
 Run checks from the project being changed:
 
 ```bash
+scripts/check_host
 (cd control && scripts/check)
+(cd provisioning && scripts/build-control)  # first run, or after lock changes
 (cd provisioning && scripts/check)
 (cd lidar && uv run --locked pytest)
 (cd simulation && uv run python -m unittest discover -s tests)
 (cd gazebo && scripts/check)
+python3 -m unittest discover -s scripts/tests
 python3 scripts/check_docs.py
 python3 scripts/check_licenses.py
 ```

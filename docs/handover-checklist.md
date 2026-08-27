@@ -80,6 +80,9 @@ setup step and should have its own test record.
 
 ## Dataset record
 
+Use the [external data archive](external-data-archive.md) layout and verify its
+manifest after transfer.
+
 For every bag or exported session needed to reproduce a result, record:
 
 - [ ] Stable session name, capture date, dog and sensor identity.
