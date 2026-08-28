@@ -40,8 +40,8 @@ changing an interface shared between components.
 ## Clone and choose a project
 
 The common host baseline is Linux, Git, Docker Engine with the Compose plugin,
-Python 3, and uv. ROS 2 Humble is deliberately not installed on the host; all
-ROS commands and apt packages run in the component containers. This keeps the
+Python 3, and uv. Native ROS 2 Humble is not a host requirement; maintained
+ROS workflows and apt packages run in the component containers. This keeps the
 normal development workflow independent of the host Linux distribution and
 works on both Ubuntu 22.04 and 24.04.
 
@@ -73,7 +73,7 @@ working tree:
 git clone --filter=blob:none --sparse https://github.com/SooratiLab/go2.git
 cd go2
 git sparse-checkout init --cone
-git sparse-checkout set docs provisioning
+git sparse-checkout set docs scripts provisioning
 ```
 
 Root files remain available automatically; `docs` keeps the shared newcomer
@@ -81,7 +81,7 @@ and handover guides beside the selected project. Add another project later by
 listing all required directories:
 
 ```bash
-git sparse-checkout set docs provisioning control
+git sparse-checkout set docs scripts provisioning control
 ```
 
 ## Project boundaries

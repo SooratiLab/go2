@@ -5,9 +5,9 @@ from the earlier `lidar-perception` project and the current
 `perception/tracking.py` pipeline, run against the same exported LiDAR
 sessions. Answers a specific question the rest of this repo's testing
 doesn't: not just "does the new pipeline still find the known-good real
-tracks" (already covered in `perception/README.md`), but "how does its
-*output* actually compare, visually and in numbers, to what the original
-pipeline reported on the same data."
+tracks" (already covered in the [perception guide](../perception/README.md)),
+but "how does its output actually compare, visually and numerically, with what
+the original pipeline reported on the same data?"
 
 ## What's in here
 
@@ -401,29 +401,29 @@ That still assumes Kei's reference CSV was generated with the
 FastLIO-tuned parameters (`--eps 500 --min-points 10 --threshold 150
 --z-max 2500`, matching this repo's own defaults) rather than
 `track_motion.py`'s un-tuned defaults (`--eps 200 --min-points 50`), which
-`lidar-perception/README.md` itself notes "produces zero clusters" at
-FastLIO's point density. `2026-04-24_walk_test`'s originally-committed
+the inherited project record notes produce zero clusters at FastLIO's point
+density. `2026-04-24_walk_test`'s originally committed
 `2026-04-24_walk_trajectory.csv` turned out to be exactly that case (8 rows
 total, all single-frame, evidently an early/untuned run) -- re-running
 `track_motion.py` with the documented tuned parameters against the same
 exported frames (`kei_reference_tracks_retuned.csv` in that session's
 `data/` directory) produced the expected result instead (589 raw track
 IDs, matching the false-positive-heavy moving-sensor pattern documented in
-`perception/README.md`). Check which case a given `--kei-tracks` file
+the [perception guide](../perception/README.md)). Check which case a given `--kei-tracks` file
 is before trusting a "current pipeline wins by 10x" number -- it might
 just mean the reference was run with the wrong parameters for this data,
 not that the tracker actually improved that much.
 
 ## Testing
 
-From the repository root, the ROS-free suites run in the locked environment:
+From `lidar/`, the ROS-free suites run in the locked environment:
 
 ```bash
 uv run --locked python -m pytest perception/tests evaluation/tests merge/tests
 ```
 
-`export/tests` imports `rclpy` through the export node and therefore belongs
-in a sourced ROS 2 Humble environment, not this offline environment.
+The export tests isolate the pure point-cloud conversions from `rclpy`, so the
+complete suite can run in this same offline environment.
 
 `test_pcd_io.py` covers the binary PCD reader directly.
 `test_offline_pipeline.py` uses small synthetic sessions to check both the

@@ -1,264 +1,165 @@
 # Go2 LiDAR perception
 
-LiDAR work by Ramis Bhatty (rb3g23), continuing from Kei Kheng Tan's earlier
-`lidar-perception` and `ros2-go2` lab projects. Part of a 10-week summer
-internship at the University of Southampton, supervised by Dr. Mohammad
-Soorati.
+LiDAR sensing, motion detection, object tracking, recorded-data evaluation,
+and track-level multi-robot fusion for the lab's Unitree Go2 EDU robots. ROS 2
+Humble, the Livox driver, and FastLIO run in Docker. The offline algorithms and
+tests use the locked `uv` environment and do not require ROS on the host.
 
-Research papers, algorithms, scientific software, standards, and inherited
-project work are attributed alongside the relevant implementation and
-discussion, including how each source relates to the code used here. See
-[`CITATIONS.md`](CITATIONS.md) for the consolidated reference list.
+This work was developed by Ramis Bhatty during a University of Southampton
+summer internship, continuing earlier lab work by Kei Kheng Tan. See
+[Project provenance](../CONTRIBUTORS.md),
+[Third-party notices](../THIRD_PARTY_NOTICES.md), and
+[Citations](CITATIONS.md) for authorship, inherited boundaries, software
+licences, and research sources.
 
-## Background
+## What the project does
 
-Kei's pipeline records LiDAR data in the field with two Unitree Go2 EDU
-robots (each with a Livox Mid-360), then processes it entirely offline
-afterwards: ROS 2 Foxy on the Jetsons for recording, then a laptop replays
-the bag through FastLIO and runs a Python/Open3D pipeline for detection,
-tracking, and rendering. The inherited lab projects are summarised in
-[Project provenance](../CONTRIBUTORS.md) and
-[Third-party notices](../THIRD_PARTY_NOTICES.md). Their recorded data and
-working copies are not required for a fresh clone.
+The pipeline accepts Livox Mid-360 LiDAR and IMU data, registers it with
+FastLIO, detects changes between accumulated point-cloud frames, clusters the
+changed points, and tracks confirmed objects. A separate response node can turn
+nearby current tracks into a Boolean stop request. The included Unitree adapter
+is disabled by default and only reports what it would send.
 
-This project continues that work in two directions:
+```text
+/livox/lidar + /livox/imu
+  -> FastLIO: /cloud_registered + /Odometry
+  -> online perception: confirmed tracks and markers
+  -> response policy: /online_perception/stop_requested
+  -> disabled-by-default StopMove adapter
+```
 
-1. **Moving the ROS stack to ROS 2 Humble** with a reproducible Docker
-   build, replacing the manual multi-repo build-and-patch process in
-   `ros2-go2`'s setup runbook.
-2. **Moving detection/tracking from an offline batch script to a live
-   ROS 2 node**, so it can eventually run on the Jetson in the field
-   instead of after a bag gets shipped to a laptop.
+The maintained tracker adds Kalman filtering, global assignment, short
+coasting, re-identification, confirmation, odometry plausibility checks, a
+moving-sensor visibility gate, and a minimum-height gate to the inherited
+frame-difference and DBSCAN approach.
 
-Dog 2 now provides the first live Jetson and Mid-360 result. On 6 August 2026
-the ARM64 Humble image ran the driver, FastLIO, perception, response, and
-disabled actuation adapter against the attached sensor. CycloneDDS held raw
-LiDAR near 10 Hz, IMU at 200 Hz, registered cloud and odometry near 10 Hz, and
-perception near 1 Hz with zero service restarts. A paired stationary-walker
-capture exercised the complete dry-run response path and sent no commands.
-Most detection tuning and the two-dog work still use Kei's recorded bags, so
-the documentation distinguishes live hardware results from replay, simulation,
-and implementation-only paths. Dog 1 is not consistently available during the
-remaining internship, which makes a controlled live two-dog campaign
-impractical. Repeatable MuJoCo and Gazebo scenarios are therefore the main path
-for correctness work; Dog 2 is reserved for bounded single-robot checks and a
-carefully gated JetPack 6 pilot.
+## Current validation boundary
 
-## What's here
+The complete ARM64 Humble stack ran on Dog 2 with its physical Mid-360 on
+6 August 2026. In a stationary test, raw LiDAR remained near 10 Hz, IMU near
+200 Hz, registered cloud and odometry near 10 Hz, and perception near 1 Hz with
+no service restarts. A stationary-walker capture exercised the dry-run response
+path without sending robot commands.
 
-- **`docker/`** -- ROS 2 Humble container for `livox_ros_driver2` +
-  FastLIO. Builds and runs clean, with fewer patches than the inherited
-  Foxy setup needed. Verified end to end against one of Kei's recorded
-  bags: FastLIO correctly fuses real recorded LiDAR/IMU data and produces
-  ~10 Hz odometry, matching Kei's own documented result on that session.
-  See `docker/README.md` for setup and the full list of what's confirmed
-  vs still open.
-- **`perception/`** -- a live ROS 2 node that ports Kei's offline
-  `track_motion.py` pipeline (frame-to-frame background subtraction ->
-  DBSCAN clustering -> centroid tracking) to a direct subscriber on
-  FastLIO's output, instead of a batch script over exported PCD files.
-  Tracking itself has since moved well beyond a direct port: a
-  constant-velocity Kalman filter per track, globally-optimal (Hungarian)
-  frame-to-frame assignment, coasting through brief gaps, a minimum-hits
-  confirmation step to filter single-frame noise, an odometry-based
-  plausibility gate, an odometry-referenced visibility gate that fixes the
-  moving-sensor false-positive problem a stationary-only pipeline doesn't
-  have to deal with, a conservative minimum-height gate for planar sampling
-  artifacts found by exact-ground-truth simulation, and re-identification
-  that bridges genuine stops or occlusions beyond what coasting alone can
-  trust. Validated against
-  replayed bags standing in for a live sensor across stationary, walking,
-  stop-and-go, degraded pre-fix, and (with real caveats found along the
-  way) outdoor sessions -- reproduces Kei's own documented "2 tracks
-  detected" result on `soton_indoor`, and the visibility gate cuts false
-  tracks by 45-93% depending on session while both real tracks in that
-  baseline still survive. An overlapping-frame architecture was
-  investigated as a latency improvement and rejected with data, and a
-  stage-by-stage performance profile found no library swap currently
-  justified. Repeatable simulation and replay are now the priority for
-  correctness and regression work. Dog 2 remains available for bounded
-  single-LiDAR checks, but live two-dog validation is deferred because Dog 1
-  cannot be scheduled consistently. See `perception/README.md`
-  for the full writeup, including what's confirmed vs still open -- most
-  notably, this is all validated against recorded bags standing in for a
-  live sensor, not an actual moving dog yet.
-- **`evaluation/`** -- compares the current tracking pipeline against
-  Kei's offline `track_motion.py` output on the same recorded sessions,
-  producing trajectory/speed/track-count plots and a frame-by-frame
-  point-cloud gif per session. Reproduces the "2 tracks on `soton_indoor`"
-  and false-positive-reduction numbers above as concrete artifacts instead
-  of log excerpts. It also contains an opt-in A/B evaluator for an
-  experimental temporal range-image occlusion accumulator adapted from Kim
-  et al. (2025), a Dynablox-inspired sparse free-space history gate, plus an
-  A/B test for DOF-LIO/PGP-DOR-inspired multi-frame change consensus, plus a
-  range-adaptive visibility tolerance experiment.
-  Aggregate-frame results remain negative, while a one-scan export found one
-  promising persistent trajectory from the lightweight accumulator. The
-  free-space gate preserved that export's known baseline trajectory and halved
-  moved candidates, but added substantial runtime and no track-level benefit.
-  Guarded, default-off live modes exist for physical testing only and refuse
-  invalid ten-scan configurations. See `evaluation/README.md`.
-- **`export/`** -- ports Kei's `export_fastlio.py` (originally a manual
-  step in a three-terminal WSL2/Jazzy workflow) into a `docker-compose`
-  service alongside this repo's own containerised Humble FastLIO, so
-  turning a new bag into `evaluation/`'s expected `pcd/` + `poses.csv`
-  layout no longer needs a second OS/ROS distro on a laptop. Verified end
-  to end: replayed the same `soton_indoor` bag used throughout
-  `perception/`'s testing through `docker compose --profile export up`,
-  fed the result straight into `evaluation/compare_pipelines.py`, and got
-  the same "2 confirmed tracks" result documented elsewhere in this
-  README from data that had never touched WSL2 or Jazzy. See
-  `export/README.md`.
-- **`merge/`** -- fuses two dogs' independently-tracked objects into one
-  shared-frame track log, instead of merging raw point clouds (which
-  Kei's handover already found unreliable on real two-dog field data --
-  see `merge/README.md` for why). Calibrates a supplied relative-pose
-  prior against whichever tracks the two dogs actually agree on (a
-  track-level analogue of ICP-with-prior), searches for a frame-index
-  lag between the two dogs' independently-exported sessions, and fuses
-  corresponded tracks while keeping single-dog-only tracks rather than
-  dropping them. An opt-in live proof of concept now exchanges only compact,
-  authenticated rich-track snapshots over unicast UDP (leaving DDS and raw
-  LiDAR restricted to each dog's wired interface), matches position and
-  velocity after configured shared-frame transforms, and publishes a local
-  shared knowledge base. It is informational and cannot feed actuation. The
-  association core has been replayed against the existing two-dog CSVs, but
-  the network path and identity quality have not yet been tested
-  simultaneously on physical dogs. Offline fusion is validated against the
-  one two-dog session currently
-  exported (`2026-05-12_fallback_cardbox1`, the cardboard-box
-  complementary-coverage demo from Kei's handover): recovers a plausible
-  calibration from an identity prior and produces one continuous fused
-  trajectory for the object both dogs actually saw, alongside several
-  correctly-uncorresponded single-dog tracks. See `merge/README.md` for
-  the full result and honest caveats -- one validated session is a real
-  result, not a systematic one.
-## Related projects
+Recorded replay, bag export, offline tracking, and response evaluation have
+also run end to end across several inherited sessions. Exact-ground-truth
+MuJoCo scenarios cover static and moving sensor cases. These results do not yet
+establish perception performance on a walking dog, enabled physical
+`StopMove`, or simultaneous two-dog networking. See the dated
+[project status](../docs/project-status.md) before planning a live experiment.
 
-The monorepo keeps each part independently usable:
+## Directory guide
 
-| Project | Role | When to use it |
-|---|---|---|
-| [`simulation`](../simulation/) | MuJoCo Mid-360 testbed with exact object ground truth | Repeatable perception correctness tests and scenario sweeps |
-| [`gazebo`](../gazebo/) | ROS-facing Go2 simulation with approximate sensors and locomotion | Topic, controller, and broader ROS integration work |
-| [`provisioning`](../provisioning/) | Auditing, setup, debugging and recovery workflow for the dog Jetsons | Diagnose configuration drift and stage the Dog 2 JetPack 6 pilot safely |
-| [`control`](../control/) | Optional central read-only/stop-command boundary | Keep Unitree command code out of perception and arbitrate several future safety producers |
+| Directory | Purpose |
+|---|---|
+| [`docker/`](docker/) | Build and operate the Humble driver, FastLIO, replay, recording, export, perception, response, and optional sharing services |
+| [`perception/`](perception/) | Online ROS nodes and ROS-free detection, tracking, response, and actuation policies |
+| [`evaluation/`](evaluation/) | Offline replay, metrics, visual comparisons, response evaluation, and bounded detector experiments |
+| [`export/`](export/) | Convert a supplied ROS bag into PCD frames and `poses.csv` through the Humble stack |
+| [`merge/`](merge/) | Offline two-dog calibration/fusion and an optional authenticated track-exchange prototype |
+| [`CITATIONS.md`](CITATIONS.md) | Research, algorithm, software, and standards references |
 
-MuJoCo simulation provides controlled LiDAR scenes and exact ground truth for
-algorithm scoring. Gazebo provides approximate sensors and a broader ROS graph.
-Provisioning owns machine state and recovery; control owns the intended final
-robot-facing safety boundary. None of these supporting projects is required
-for offline evaluation.
+The detailed documents retain negative results and rejected experiments. In
+particular, higher point density, overlapping frames, aggregate-frame temporal
+detectors, and several surface/history gates did not solve every
+moving-platform case. Those findings are part of the reproducible record, not
+recommended defaults.
 
-## Usage
+## Choose a workflow
 
-For the Jetson build check, live smoke test, hardware/replay benchmarks, and
-recommended first field checks, use the first-live-run workflow in
-`docker/README.md`.
+### Offline evaluation
 
-Two different workflows, depending on whether there's a sensor/bag
-involved at all:
-
-### Offline: evaluating the tracking pipeline against recorded data
-
-The fastest way to run or tune the tracking algorithm itself -- no Docker,
-no ROS, no FastLIO build. `perception/tracking.py`, `pointcloud.py`, and
-`range_image.py` have no `rclpy` dependency (see `perception/README.md`),
-so `evaluation/` runs them directly against a session's already-exported
-PCD frames + poses CSV.
+Use this path to change clustering or tracking without Docker, ROS, a sensor,
+or a robot. From `lidar/`:
 
 ```bash
 uv sync --locked
 
-# DATASET is an exported session containing pcd/ and poses.csv.
+# DATASET contains pcd/frame_*.pcd and poses.csv.
 uv run --locked python evaluation/compare_pipelines.py /path/to/DATASET
 
-# Add a reference CSV exported by the inherited pipeline when available.
+# Add an inherited reference CSV when one exists for the same export.
 uv run --locked python evaluation/compare_pipelines.py /path/to/DATASET \
-    --kei-tracks /path/to/lidar-perception/output/session_tracks.csv
+    --kei-tracks /path/to/reference_tracks.csv
 ```
 
-`uv.lock` is the source of truth for this ROS-free environment. For systems
-that still use pip, `evaluation/requirements.txt` is an exact export of the
-same runtime lock and can be installed into a normal virtual environment.
-Regenerate it after changing dependencies with:
+Outputs are written under `output/<session>/`. A reference track CSV is
+optional; the evaluator can run the maintained pipeline by itself. See
+[LiDAR evaluation](evaluation/README.md) for parameters, output semantics, and
+fair-comparison requirements.
 
-```bash
-uv lock
-uv export --locked --no-dev --no-emit-project --no-hashes \
-    --format requirements-txt --output-file evaluation/requirements.txt
-```
+Point coordinates in PCD files are millimetres. Poses, track positions, and
+reported distances are metres.
 
-Writes a tracks CSV, a frame-by-frame GIF, and (with `--kei-tracks`) a
-split-screen GIF over identical point-cloud frames plus trajectory, speed, and
-track-count comparison plots under `output/<session>/`. See
-`evaluation/README.md` for the full option list and what each output actually
-shows.
+### Export a ROS bag
 
-Recorded bags, exported point clouds, and generated reference tracks are not
-included in this repository. The offline evaluator expects PCD frames and a
-poses CSV (`<session>/pcd/frame_*.pcd` and `<session>/poses.csv`). Reference
-tracks from the inherited pipeline are optional and must be supplied separately.
-Turning a new raw bag into the required format no longer needs the inherited
-WSL2/Jazzy workflow; use the local [`export`](export/) project instead:
+Recorded bags are external inputs. To create the format used above:
 
 ```bash
 cd docker
-cp .env.example .env   # same LIVOX_LIDAR_IP/LIVOX_HOST_IP as any other profile
-BAG_PATH=/path/to/bag EXPORT_OUTPUT_DIR=../data/<session> docker compose --profile export up
-# Ctrl+C once the bag service's log shows playback finished
+cp .env.example .env
+BAG_PATH=/path/to/bag \
+EXPORT_OUTPUT_DIR=../data/<session> \
+docker compose --profile export up
 ```
 
-### Live (or bag-replay-standing-in-for-live): running the actual ROS node
+Stop Compose after the bag service reports that playback has finished. The
+exporter flushes buffered scans and writes `poses.csv` on either SIGINT or
+SIGTERM. See [ROS bag export](export/README.md) for the output contract and
+shutdown behaviour.
 
-`docker/` builds the one Docker image everything else runs in --
-`livox_ros_driver2` + FastLIO on ROS 2 Humble -- and `docker-compose.yml`
-wires it up two ways:
+### Replay or use a physical Mid-360
+
+From `lidar/docker/`:
 
 ```bash
-cd docker
-cp .env.example .env   # set LIVOX_LIDAR_IP for whichever dog this is
+cp .env.example .env
 
-# a real Mid-360 plugged into this machine
-docker compose --profile hardware up
-
-# no sensor available -- replay one of Kei's recorded bags through FastLIO
-# instead (set BAG_PATH in .env to a directory with metadata.yaml + a .db3)
+# Edit .env and set BAG_PATH to a directory with metadata.yaml and a .db3.
 docker compose --profile replay up
+
+# Or set the physical LiDAR and host addresses for one identified robot.
+docker compose --profile hardware up
 ```
 
-Both profiles start `perception/online_perception_node.py` subscribed to
-FastLIO's live output. It publishes RViz markers and machine-readable
-confirmed tracks; a separate response node turns repeated tracks within
-2 m into `/online_perception/stop_requested`. A final adapter exercises the
-complete path in dry-run mode but is disabled from publishing Unitree
-`StopMove` unless `ACTUATION_ENABLED=true` is set explicitly. Leave it false
-for replay and initial stationary-hardware checks. See `docker/README.md`
-for the profile/service breakdown and `perception/README.md` for response
-semantics, stale-input behaviour, and validation status.
+The hardware profile requires Linux host networking and the correct physical
+interface and sensor address. Do not copy another dog's `.env`; an IP address
+does not establish robot or sensor identity. Follow the
+[first live run](docker/README.md#first-live-run-on-a-go2-jetson) from the
+preflight checks onwards.
 
-**Known issue, previously blocking, now confirmed resolved on at least
-this machine**: this depends on ROS 2 DDS discovery actually working
-between the `fastlio`/`bag`/`perception` containers (`network_mode: host`
-should be enough, and this has worked on other machines) -- earlier
-testing found it completely broken on this dev machine (a bare `rclpy`
-publisher/subscriber pair failing to discover each other even within a
-single container). Re-checked and actually re-ran `docker compose
---profile replay up` against `soton_indoor` end to end: the `perception`
-container now logs live detections frame by frame, matching the same two
-tracks and speeds `evaluation/`'s offline replay of the same session
-reports (see `evaluation/README.md`). Neither this nor the earlier
-"broken" finding controlled for what changed in between (machine state,
-Docker version, network config are all plausible, none confirmed), so
-this is a live re-test, not a root-cause explanation -- but the `replay`
-profile with `perception` subscribed live is confirmed working *now*, on
-this machine, not just "worth retrying." If `docker compose --profile
-replay up` produces FastLIO output (`ros2 topic hz /cloud_registered`
-from the host) but the `perception` container logs nothing on some other
-machine, that's a sign this is machine/environment-dependent, not
-necessarily a code issue -- see `evaluation/README.md`'s "Why this runs
-offline, not over a live bag replay" section for the full history. The same
-image and CycloneDDS path have since run against Dog 2's live Mid-360; the
-recorded sessions remain the basis of the multi-scene tracking comparisons.
-See `docker/README.md` and `perception/README.md` for exactly what is
-live-verified and what still needs a moving-dog test.
+Keep `ACTUATION_ENABLED=false` for replay and initial stationary tests. The
+LiDAR-local adapter exists to exercise the decision path. The separate
+[`control/`](../control/) project is the intended long-lived arbitration
+boundary when several projects can request a stop.
+
+## Related components
+
+| Component | When to use it |
+|---|---|
+| [MuJoCo simulation](../simulation/) | Repeatable Mid-360 patterns, exact object trajectories, and perception acceptance tests |
+| [Gazebo simulation](../gazebo/) | Approximate Go2 sensors, locomotion, and wider ROS graph integration |
+| [Provisioning](../provisioning/) | Jetson inventory, networking, bounded configuration, and recovery planning |
+| [Control](../control/) | Read-only Unitree state, stop arbitration, and the guarded robot command boundary |
+
+MuJoCo and Gazebo answer different questions. A simulated topic name or
+controller does not establish physical sensor fidelity, and an exact geometric
+scenario does not establish live timing or firmware compatibility.
+
+## Tests
+
+Run the complete ROS-free LiDAR suite from this directory:
+
+```bash
+uv run --locked pytest
+```
+
+The current suite contains 158 tests across Docker configuration, point-cloud
+I/O, export, detection experiments, tracking, response policy, and track
+fusion. It does not replace the replay or stationary-hardware checks for ROS
+wiring and sensor networking.
+
+Container builds and live benchmarks are documented in
+[Go2 LiDAR on ROS 2 Humble](docker/README.md). Recorded bags, exported point
+clouds, and generated plots remain outside Git and follow the shared
+[external data archive](../docs/external-data-archive.md).

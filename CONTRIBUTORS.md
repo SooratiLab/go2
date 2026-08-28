@@ -5,9 +5,10 @@ Southampton.
 
 ## Contributors
 
-- **Ramis Bhatty** developed and consolidated the current LiDAR, simulation,
-  provisioning, control, testing, and handover work during a 2026 summer
-  internship at the University of Southampton.
+- **Ramis Bhatty** developed and consolidated the current LiDAR, MuJoCo
+  simulation, provisioning, control, testing, documentation, and handover work,
+  and integrated the Gazebo component, during a 2026 summer internship at the
+  University of Southampton.
 - **Kei Kheng Tan** developed the earlier LiDAR perception and ROS 2/FastLIO
   projects on which the exporter and initial perception pipeline were based.
   That work was also completed during a Soorati Lab internship and is

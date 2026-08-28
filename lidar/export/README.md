@@ -15,7 +15,8 @@ detail; this README covers usage and what's actually been verified.
 - **Runs as a `docker-compose` service** (`../docker/docker-compose.yml`'s
   `export` profile) against this repo's own Humble FastLIO container,
   instead of a manual step in a Jazzy/WSL2 workflow on a separate laptop
-  setup. `docker/README.md` documents the one-command version.
+  setup. The [container guide](../docker/README.md) documents the one-command
+  version.
 - **Vectorised PointCloud2 parsing** (`read_pointcloud2_xyzi` -- a numpy
   structured dtype + `np.frombuffer`, the same approach
   `perception/pointcloud.py` already uses for the same message type)
@@ -37,7 +38,8 @@ detail; this README covers usage and what's actually been verified.
 
 ## Usage
 
-Recommended -- one `docker-compose` command, no second OS/ROS distro:
+Recommended, from `lidar/export/`: one Compose command and no second OS or ROS
+distribution:
 
 ```bash
 cd ../docker
@@ -47,11 +49,12 @@ BAG_PATH=/path/to/bag EXPORT_OUTPUT_DIR=/path/to/write/into docker compose --pro
 ```
 
 `EXPORT_OUTPUT_DIR` defaults to `../data/export`; `EXPORT_ACCUMULATE`
-defaults to 10. See `../docker/README.md`'s `export` profile section for
-the full compose wiring.
+defaults to 10. See the [container guide](../docker/README.md) for the full
+Compose wiring.
 
-Manual -- against any already-running ROS graph (a live sensor once one's
-reachable, or FastLIO running outside Docker):
+The manual alternative below is only for a sourced ROS 2 Humble environment
+with an already-running ROS graph. The normal development host does not need
+these ROS commands:
 
 ```bash
 ros2 launch fast_lio mapping.launch.py config_file:=mid360.yaml rviz:=false   # T1
@@ -132,9 +135,10 @@ unfamiliar session with nothing to check it against:
 
 ## Testing
 
+Run the export tests from `lidar/`:
+
 ```bash
-cd export
-python3 -m pytest tests/
+uv run --locked pytest export/tests
 ```
 
 `test_export_fastlio.py` covers `read_pointcloud2_xyzi` (including the
@@ -142,7 +146,7 @@ no-intensity-field fallback) and round-trips `write_pcd_binary`'s output
 through `evaluation/pcd_io.py`'s reader directly, rather than
 re-implementing a second PCD parser just for the test -- a passing
 round-trip there is direct evidence the two stay compatible, which is the
-actual thing worth checking. Neither test needs rclpy installed, since
+actual thing worth checking. None of these tests needs `rclpy` installed, since
 both functions only touch plain data (a PointCloud2-shaped object's
 attributes, or a numpy array).
 

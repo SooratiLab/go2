@@ -68,7 +68,7 @@ Work upwards through the LiDAR chain:
 ```text
 /livox/lidar and /livox/imu
   -> /cloud_registered and /Odometry
-  -> /online_perception/confirmed_tracks
+  -> /online_perception/tracks
   -> /online_perception/stop_requested
   -> dry-run actuation status
 ```

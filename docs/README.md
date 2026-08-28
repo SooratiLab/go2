@@ -72,9 +72,10 @@ checks expected of a contribution.
 ## Documentation conventions
 
 Commands state the directory they expect, or appear in a guide whose opening
-text establishes it. Host commands use Docker or a locked `uv` environment;
-ROS 2 Humble commands run inside containers. Examples use placeholders for
-machine-specific interfaces, addresses, data paths, and credentials.
+text establishes it. Maintained host commands use Docker or a locked `uv`
+environment; ROS 2 Humble does not need to be installed natively. Examples use
+placeholders for machine-specific interfaces, addresses, data paths, and
+credentials.
 
 Results distinguish unit tests, exact-ground-truth simulation, Gazebo
 integration, recorded replay, stationary hardware, and supervised field

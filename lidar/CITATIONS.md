@@ -186,7 +186,7 @@ reappearance. It is not a reproduction of the authors’ released method:
 
 Aggregate-frame screening is negative. One lightweight per-scan trajectory is
 promising but unlabelled and is not evidence of paper-level accuracy. See
-`evaluation/README.md`.
+[LiDAR evaluation](evaluation/README.md).
 
 ### Multi-resolution range-image map cleaning [`kim2020removert`]
 

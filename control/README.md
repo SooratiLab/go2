@@ -109,7 +109,7 @@ docker compose --profile tools up -d tools
 docker compose exec tools ros2 topic list
 docker compose exec tools ros2 topic echo --once \
   /lf/sportmodestate unitree_go/msg/SportModeState
-docker compose --profile tools down
+docker compose --profile tools stop tools
 ```
 
 ## Stop arbitration and adapter
@@ -139,7 +139,7 @@ should report `would_send_stop_move`, with JSON status on
 Stop the tools container when inspection is complete:
 
 ```bash
-docker compose --profile tools down
+docker compose --profile tools stop tools
 ```
 
 Every configured input must be fresh and false before the arbiter clears its

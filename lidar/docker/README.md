@@ -34,17 +34,18 @@ layered onto `hardware`:
   dry run unless explicitly enabled in `.env`.
 - **`replay`** -- `fastlio` + `bag` plus the same perception/response/dry-run
   actuation path, for testing without a real sensor by replaying one of
-  Kei's recorded bags. See `../perception/README.md`.
+  Kei's recorded bags. See [Online LiDAR perception](../perception/README.md).
 - **`record`** -- a raw `/livox/lidar` + `/livox/imu` rosbag recorder to run
   alongside `hardware`. Set `RECORD_OUTPUT_DIR` and give each capture a
   unique `RECORD_NAME`.
 - **`export`** -- `fastlio` + `bag` + `export`, for turning a bag into the
   `pcd/` + `poses.csv` layout `../evaluation/` expects, without a live
-  ROS graph to watch or a separate node to run. See `../export/README.md`.
+  ROS graph to watch or a separate node to run. See
+  [ROS bag export](../export/README.md).
 - **`shared`** -- the opt-in authenticated UDP track bridge and local
   two-source fusion node. Run it alongside `hardware` after configuring
   both dogs; it does not start a sensor or perception by itself. See
-  `../merge/README.md`.
+  [Multi-robot track fusion](../merge/README.md).
 
 Every service needs a profile flag -- there is no profile-less default
 service in this file, so a bare `docker compose build`/`up` matches nothing
@@ -607,8 +608,9 @@ docker compose --profile replay up
 ```
 
 This runs FastLIO against a replayed bag instead of a live driver, plus the
-online perception node from `../perception/`. See `../perception/README.md`
-for what this has actually produced against real recorded data.
+online perception node from `../perception/`. See
+[Online LiDAR perception](../perception/README.md) for what this has actually
+produced against real recorded data.
 
 The same `BAG_PATH` also works with the `export` profile, which swaps the
 live perception node for a one-shot batch export to PCD files + a poses
@@ -629,9 +631,9 @@ default.
 `EXPORT_OUTPUT_DIR` defaults to `../data/export` if unset; `EXPORT_ACCUMULATE`
 (default 10, matching `export_fastlio.py`'s own default) controls how many
 scans get merged into each output frame. Stop with Ctrl+C once the `bag`
-service's log shows playback finished -- see `../export/README.md` for
-what this produces and why SIGTERM/SIGINT both flush cleanly instead of
-losing whatever's still in the accumulation buffer.
+service's log shows playback finished. See
+[ROS bag export](../export/README.md) for what this produces and why
+SIGTERM/SIGINT both flush cleanly instead of losing the accumulation buffer.
 
 ## What's already fixed vs what's still open
 
@@ -665,8 +667,8 @@ Verified so far, by actually running it, not just building it:
   both publishing at ~10 Hz, matching the handover doc's documented
   known-good result exactly. This isn't a live sensor, but it is real
   recorded LiDAR/IMU data being fused correctly by this specific image --
-  see `../perception/README.md` for the full record, including a downstream
-  perception result built on top of it.
+  see [Online LiDAR perception](../perception/README.md) for the full record,
+  including a downstream perception result built on top of it.
 - The full `docker compose --profile replay up` workflow (not just manual
   `docker run` commands) has been run end to end and reproduces the same
   result.

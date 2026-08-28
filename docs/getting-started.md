@@ -35,7 +35,7 @@ recovery route before upgrading the main workstation.
 | Find out what is installed on a dog | `provisioning/` | [Initial connection and audit](../provisioning/README.md#initial-connection) |
 | Configure identity, SSH access, or Wi-Fi | `provisioning/` | [First provisioning stages](../provisioning/README.md#first-provisioning-stages) |
 | Recover or reimage a Jetson | `provisioning/` | [JetPack upgrade and recovery](../provisioning/docs/jetpack-upgrade.md) |
-| Work on perception without a robot | `lidar/` | [Offline evaluation](../lidar/README.md#offline-evaluating-the-tracking-pipeline-against-recorded-data) |
+| Work on perception without a robot | `lidar/` | [Offline evaluation](../lidar/README.md#offline-evaluation) |
 | Run repeatable perception scenarios | `simulation/` | [Local workflow](../simulation/README.md#local-workflow) |
 | Develop against simulated Go2 ROS topics | `gazebo/` | [Gazebo quick start](../gazebo/README.md#quick-start) |
 | Use a physical Mid-360 | `lidar/` | [First live run](../lidar/docker/README.md#first-live-run-on-a-go2-jetson) |

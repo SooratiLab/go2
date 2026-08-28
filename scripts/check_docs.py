@@ -15,7 +15,10 @@ MARKDOWN_LINK = re.compile(r"!?\[[^]]*\]\(([^)]+)\)")
 MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
 MARKDOWN_NAMED_LINK = re.compile(r"\[([^]]+)\]\([^)]+\)")
 HTML_TAG = re.compile(r"<[^>]+>")
-HTML_ID = re.compile(r"<(?:a|span)\s+[^>]*\bid=[\"']([^\"']+)[\"'][^>]*>", re.IGNORECASE)
+HTML_ID = re.compile(
+    r"<(?:a|span)\s+[^>]*\bid=[\"']([^\"']+)[\"'][^>]*>",
+    re.IGNORECASE,
+)
 FORBIDDEN_REFERENCES = {
     "../lidar-work-ramis": "old sibling checkout",
     "../go2-mid360-sim": "old sibling checkout",
@@ -38,11 +41,12 @@ def repository_files() -> set[Path]:
         check=True,
         capture_output=True,
     )
-    return {
+    paths = {
         (REPOSITORY / path.decode()).resolve()
         for path in result.stdout.split(b"\0")
         if path
     }
+    return {path for path in paths if path.exists()}
 
 
 def repository_markdown(paths: set[Path]) -> list[Path]:
@@ -106,7 +110,9 @@ def check_file(
         # this check remains useful before a documentation change is staged.
         if available_paths is not None:
             if resolved.is_dir():
-                is_available = any(resolved in candidate.parents for candidate in available_paths)
+                is_available = any(
+                    resolved in candidate.parents for candidate in available_paths
+                )
             else:
                 is_available = resolved in available_paths
             if not is_available:

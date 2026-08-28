@@ -1,6 +1,6 @@
 # Project status
 
-This page records the demonstrated state of the monorepo on 27 August 2026.
+This page records the demonstrated state of the monorepo on 28 August 2026.
 Update the date and evidence when a later experiment changes a claim. A
 passing software test is not evidence that a physical robot, network, or
 sensor has the same configuration.
@@ -15,11 +15,11 @@ sensor has the same configuration.
 | Provisioning | Read-only audits, bounded Ansible stages, validation, and recovery planning are implemented and tested | The proposed JetPack 6.2.2 pilot has not completed backup, flash, restore, and acceptance |
 | Control | Read-only DDS monitoring, fail-safe arbitration, dry-run actuation policy, and multi-architecture image publication are tested | Enabled actuation remains a supervised hardware acceptance task |
 
-The last full workstation baseline ran 243 maintained checks: control 22,
-provisioning 27, LiDAR 158, MuJoCo simulation 34, and external archive tooling
-2. Gazebo also passed its static checks and a bounded headless integration
-run. Re-run the suites relevant to a new commit; these figures describe a
-dated baseline, not a permanent guarantee.
+The current workstation baseline runs 247 maintained checks: control 22,
+provisioning 27, LiDAR 158, MuJoCo simulation 34, and repository helper tooling
+6. Gazebo also passes its static checks; a bounded headless integration run has
+passed previously. Re-run the suites relevant to a new commit; these figures
+describe a dated baseline, not a permanent guarantee.
 
 ## How the pieces currently connect
 

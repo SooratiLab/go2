@@ -30,9 +30,9 @@ changed and why.
   static surface. It fails open when the previous scan cannot support a plane.
 - `occlusion_accumulation.py` -- experimental pose-compensated temporal
   range-image detector adapted from Kim et al. (2025). It is used only by
-  the offline A/B evaluator, not the live node; see
-  `../evaluation/README.md` for the technical background and mixed initial
-  result.
+  the offline A/B evaluator, not the live node; see the
+  [evaluation guide](../evaluation/README.md) for the technical background
+  and mixed initial result.
 - `multi_depth_events.py` -- offline scan-level adaptation of M-detector's
   crossing, approaching, and receding depth-order evidence. It requires one
   registered scan and pose per frame and remains disabled by default.
@@ -70,8 +70,8 @@ changed and why.
   JSON) for the optional inter-dog prototype. It preserves the local track
   ID, filtered velocity, cluster extent, point count, source timestamp,
   sensor position, frame name, and unique `DOG_ID`; coasted predictions are
-  excluded. See `../merge/README.md` for the signed low-bandwidth exchange
-  and shared-frame matching path.
+  excluded. See [Multi-robot track fusion](../merge/README.md) for the signed
+  low-bandwidth exchange and shared-frame matching path.
 
 Adding the rich JSON publisher does not change the existing MarkerArray or
 PoseArray contents. The response policy still consumes only the local
@@ -904,6 +904,8 @@ that's already using a tiny fraction of its budget.
 
 ## Testing
 
+Run these commands from `lidar/`:
+
 ```bash
 uv sync --locked
 uv run --locked python -m pytest perception/tests evaluation/tests merge/tests
@@ -918,15 +920,16 @@ fast repeatable check to run after touching any of the three modules. They
 do not exercise `online_perception_node.py` itself (the ROS wiring) -- that
 still needs the bag-replay check below.
 
-The separate `export/tests` suite imports the ROS export node and requires a
-sourced ROS 2 Humble environment with `rclpy`. The deployment image continues
-to obtain ROS and its Python bindings from apt; the offline uv environment
-does not replace or overlay those packages.
+The export tests isolate their data-conversion functions from `rclpy`, so the
+complete `uv run --locked pytest` suite remains ROS-free. The deployment image
+continues to obtain ROS and its Python bindings from apt; the offline `uv`
+environment does not replace or overlay those packages.
 
 ## Running it
 
 Needs the `docker/` image built first (`docker compose --profile hardware
-build` there -- the `--profile` flag is required, see `docker/README.md`).
+build` there; the `--profile` flag is required, as described in the
+[container guide](../docker/README.md)).
 Easiest path is `docker/`'s `replay` profile, which runs FastLIO, this node,
 and a bag replay together:
 
@@ -973,9 +976,9 @@ output frame) if running with a display available.
 
 ## What's verified vs still open
 
-**Verified**, against the `soton_indoor` recording documented by
-`ros2-go2` (the same session Kei's handover reports "2 real tracks detected" on,
-stationary Dog 1, person walking past), rerun after the tracking rewrite
+**Verified**, against the inherited `soton_indoor` recording (stationary Dog 1
+with a person walking past, previously recorded as producing two real tracks),
+rerun after the tracking rewrite
 above (`docker compose --profile replay up`, image already built from an
 earlier session so this ran off cache -- log excerpt kept here rather than
 just the summary, per the project convention of noting what was actually

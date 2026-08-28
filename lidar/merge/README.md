@@ -112,7 +112,7 @@ REMOTE_TO_SHARED=0,0,0,0
 ```
 
 Keep the secret in each ignored `docker/.env`, never in a commit. Start the
-normal hardware path and opt-in shared services together:
+normal hardware path and opt-in shared services together from `lidar/`:
 
 ```bash
 cd docker
@@ -223,12 +223,13 @@ offset tracks that never actually meet).
 
 ## Validated against real data: the cardboard-box session
 
-Kei's handover describes `2026-05-12_fallback_cardbox1` informally as a
-small demo of complementary coverage: one dog's view of a person blocked
-by cardboard boxes, the other's not. It's also the only two-dog session
+The inherited session record describes `2026-05-12_fallback_cardbox1` as a
+small demonstration of complementary coverage: one dog's view of a person
+blocked by cardboard boxes, the other's not. It is also the only two-dog session
 currently exported to the `pcd/` + `poses.csv` layout this module needs
 (`data/2026-05-12_fallback_dog1`, `data/2026-05-12_fallback_dog2`) -- see
-`export/README.md` if a different two-dog bag needs exporting first.
+the [export guide](../export/README.md) if a different two-dog bag needs
+exporting first.
 
 Running with no manual prior at all (`--offset 0,0,0,0`, i.e. "assume
 co-located and aligned unless told otherwise") and `--max-iterations 30`
@@ -296,16 +297,16 @@ have both dogs seeing the same thing.
   would be a better test of calibration stability specifically.
 - **No NTP/clock-sync investigation done here.** Frame-index lag search is
   a coarse stand-in for real clock synchronisation, tolerant of the
-  "~100ms drift at
-  1-second frames" Kei's handover calls tolerable, but not a substitute
-  for actually checking it if frame duration ever shrinks for a realtime
-  version of this.
+  roughly 100 ms drift at one-second frames noted in the inherited session
+  record, but not a substitute for checking synchronisation if frame duration
+  ever shrinks for a real-time version.
 
 ## Testing
 
+Run the fusion tests from `lidar/`:
+
 ```bash
-cd merge
-python3 -m pytest tests/
+uv run --locked pytest merge/tests
 ```
 
 Everything is tested against synthetic `Observation`s built directly in
