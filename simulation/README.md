@@ -224,7 +224,7 @@ matplotlib packages to match the algorithm runtime in `lidar`.
 Only the PyPI-only MuJoCo layer is installed separately.
 
 ```bash
-mkdir -p data/matrix output/matrix
+mkdir -p data/docker_run output/docker_run data/matrix output/matrix
 cd docker
 
 docker compose --profile export up --build
@@ -234,9 +234,9 @@ docker compose --profile score up
 docker compose --profile matrix up --build
 ```
 
-Pre-create matrix bind-mount directories as the host user. If Docker creates
-them during Compose startup, a non-root container may not be able to create
-the per-scenario subdirectories.
+Pre-create the default bind-mount directories as the host user. If Docker
+creates them during Compose startup, a non-root container may not be able to
+write the export, score, or per-scenario outputs.
 
 The default export is written to `data/docker_run`; scoring writes
 `output/docker_run/metrics.json`. Override those locations when needed:

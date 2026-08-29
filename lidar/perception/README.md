@@ -29,8 +29,8 @@ changed and why.
   that rejects existing change candidates consistent with resampling a local
   static surface. It fails open when the previous scan cannot support a plane.
 - `occlusion_accumulation.py` -- experimental pose-compensated temporal
-  range-image detector adapted from Kim et al. (2025). It is used only by
-  the offline A/B evaluator, not the live node; see the
+  range-image detector adapted from Kim et al. (2025). It is used by the
+  offline A/B evaluator and by a guarded, default-off live A/B mode; see the
   [evaluation guide](../evaluation/README.md) for the technical background
   and mixed initial result.
 - `multi_depth_events.py` -- offline scan-level adaptation of M-detector's
@@ -423,7 +423,7 @@ ms/frame and followed one known trajectory for 28 measured frames, compared
 with four measurements from the retuned per-scan baseline. Completion was
 roughly twenty times slower and introduced a questionable intermittent
 track. These are screening results without pointwise ground truth, so the
-mode is for tomorrow's labelled A/B test, not response or actuation.
+mode is for a future labelled A/B test, not response or actuation.
 
 Start with:
 
@@ -916,7 +916,7 @@ logic in `tracking.py`, the PointCloud2 parsing/downsampling in
 `pointcloud.py`, the range-image visibility check in `range_image.py`, and
 the response/actuation state machines
 -- no ROS install, no bag file, no running node needed, so they're the
-fast repeatable check to run after touching any of the three modules. They
+fast repeatable check to run after touching these modules. They
 do not exercise `online_perception_node.py` itself (the ROS wiring) -- that
 still needs the bag-replay check below.
 
@@ -931,10 +931,10 @@ Needs the `docker/` image built first (`docker compose --profile hardware
 build` there; the `--profile` flag is required, as described in the
 [container guide](../docker/README.md)).
 Easiest path is `docker/`'s `replay` profile, which runs FastLIO, this node,
-and a bag replay together:
+and a bag replay together. From `lidar/`:
 
 ```bash
-cd ../docker
+cd docker
 cp .env.example .env
 # edit .env: set BAG_PATH to a directory containing metadata.yaml + a .db3
 docker compose --profile replay up
@@ -951,7 +951,7 @@ docker run -d --rm --name fastlio --network host go2-lidar-humble:latest fastlio
 # 2. This node (subscribes to FastLIO's output, publishes
 #    /online_perception/markers)
 docker run -d --rm --name perception --network host \
-    -v "$(pwd)":/opt/perception:ro \
+    -v "$(pwd)/../perception":/opt/perception:ro \
     go2-lidar-humble:latest python3 /opt/perception/online_perception_node.py
 
 # 3. Whatever's standing in for the sensor -- a bag, for now:

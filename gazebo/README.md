@@ -23,7 +23,7 @@ need an NVIDIA GPU, an X11 socket, or files from the host home directory.
 
 ## Quick start
 
-Build and start the simulation from the `sim` directory:
+From `gazebo/`, enter the `sim` directory and start the simulation:
 
 ```bash
 cd sim
@@ -123,7 +123,8 @@ source the ROS 2 and local workspace setup files.
 
 ## Checks
 
-Run the inexpensive repository checks before changing the image or ROS files:
+Run the inexpensive repository checks from `gazebo/` before changing the image
+or ROS files:
 
 ```bash
 scripts/check

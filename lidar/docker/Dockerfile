@@ -2,10 +2,9 @@
 # FAST_LIO_ROS2. Replaces the manual, many-pitfalls build-from-scratch
 # workflow inherited from ros2-go2 with a reproducible image.
 #
-# Built and tested on x86_64 as a stand-in for the Jetson's aarch64 -- ROS's
-# own Humble base images and every upstream repo cloned below support both
-# architectures. The aarch64 build and runtime still need live Jetson
-# verification; see docker/README.md's first-live-run checklist.
+# Built and tested on x86_64 and natively on Dog 2's aarch64 Jetson. See
+# docker/README.md for the dated live evidence and remaining moving-platform
+# validation boundary.
 
 FROM ros:humble-ros-base
 

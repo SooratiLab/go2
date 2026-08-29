@@ -203,8 +203,9 @@ version change, independent of all producer projects.
 
 ## Published images
 
-GitHub Actions tests every pull request and builds the image for both
-`linux/amd64` and `linux/arm64`. A push to `main` publishes `main` and
+GitHub Actions tests every pull request that changes the control project or
+its workflow, and builds the image for both `linux/amd64` and `linux/arm64`.
+A push to `main` publishes `main` and
 `sha-<commit>` tags when control files change. A control-scoped version tag such
 as `control-v0.2.0` additionally publishes `0.2.0`, `0.2`, and `latest`:
 

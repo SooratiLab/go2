@@ -282,7 +282,10 @@ Apply one reviewed stage at a time:
 
 JetPack 6 may rename `eth0` to `enP8p1s0`, and the old `8821au` module cannot
 be copied across kernels. Network and driver restoration must use the newly
-audited interface and kernel, not hard-coded JetPack 5 paths.
+audited interface and kernel, not hard-coded JetPack 5 paths. Before the LiDAR
+smoke test, apply the
+[CycloneDDS interface selection](../../lidar/docker/README.md#cyclonedds-interface-selection)
+procedure if the wired interface is no longer `eth0`.
 
 ## Phase 6: acceptance and rollback decision
 

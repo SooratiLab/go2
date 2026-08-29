@@ -188,8 +188,9 @@ services:
       - response
 
   # Optional low-bandwidth inter-dog prototype. DDS stays on each dog's
-  # eth0; only authenticated track JSON is sent explicitly over UDP to the
-  # configured WiFi/Tailscale peer. Start alongside hardware with both
+  # configured wired DDS interface; only authenticated track JSON is sent
+  # explicitly over UDP to the WiFi/Tailscale peer. Start alongside hardware
+  # with both
   # `--profile hardware --profile shared`; it is not part of the default
   # single-dog path.
   track-exchange:

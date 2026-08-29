@@ -260,15 +260,17 @@ docker version
 docker compose version
 df -h /var/lib/docker .         # leave ample room for the multi-GB build
 
-# eth0 must carry both the Go2 and LiDAR subnets, with no eth0 default route.
-ip -br addr show eth0
+# Identify the wired interface carrying both the Go2 and LiDAR subnets.
+# JetPack 5 normally calls it eth0; a JetPack 6 image may use enP8p1s0.
+ip -br addr
 ip route
 ping -c 3 192.168.1.137         # Dog 2: 192.168.1.120
 ```
 
-Expected on `eth0`: `192.168.123.18/24` and `192.168.1.50/24`. There should
-not be a `default via 192.168.123.1` route. If either is wrong, fix the
-Jetson's persistent netplan configuration before debugging Docker. A failed
+Expected on one wired interface: `192.168.123.18/24` and
+`192.168.1.50/24`. There should not be a `default via 192.168.123.1` route.
+Record the observed interface name. If either address is wrong, fix the
+Jetson's persistent network configuration before debugging Docker. A failed
 LiDAR ping is likewise a cable/address/network problem, not a perception
 problem.
 
@@ -563,7 +565,7 @@ rather than only killing individual processes.
 
 | Symptom | Most likely cause | Check/fix |
 |---|---|---|
-| Driver logs `bind failed` | `192.168.1.50/24` missing from `eth0` | Fix netplan; host networking cannot compensate for a missing host address |
+| Driver logs `bind failed` | `192.168.1.50/24` missing from the wired interface | Fix the persistent network configuration; host networking cannot compensate for a missing host address |
 | Driver runs but `/livox/lidar` is silent | Wrong physical LiDAR IP, rear cable/power, or timestamp/config problem | Ping the `.env` address; inspect `docker logs go2-lidar-driver`; confirm the rendered-IP line |
 | Raw topics publish but FastLIO topics do not | LiDAR/IMU timestamps or FastLIO startup | Confirm both raw rates, restart the whole profile, and check FastLIO for sync warnings; the image already applies the known timestamp patch |
 | FastLIO publishes but perception has no frames | DDS discovery or perception crash | `docker compose ... ps`, then `docker logs go2-online-perception`; all services must use host networking |
@@ -586,7 +588,7 @@ Do not begin the moving benchmark until every earlier gate is true:
 - [ ] Only one dog is on the direct `192.168.123.18` Ethernet path.
 - [ ] Direct SSH worked, then wireless/Tailscale SSH worked before the cable swap.
 - [ ] The Jetson can resolve and reach GitHub, and the tested commit hash is recorded.
-- [ ] `eth0` has both expected addresses and no default route.
+- [ ] The audited wired interface has both expected addresses and no default route.
 - [ ] The physical LiDAR IP matches `.env` and responds to ping.
 - [ ] Compose built successfully and all five hardware containers are running.
 - [ ] `.env` still has `ACTUATION_ENABLED=false`.
@@ -697,6 +699,8 @@ The live Cyclone check establishes compatibility and normal short-run rates.
 A five-minute benchmark and a controlled moving-dog capture remain necessary
 to compare resource trends and ego-motion behaviour against Fast DDS.
 
+### CycloneDDS interface selection
+
 CycloneDDS is the default. Rebuild after pulling changes that affect the image
 so it contains Humble's CycloneDDS RMW implementation:
 
@@ -730,15 +734,20 @@ automatically by `FASTRTPS_DEFAULT_PROFILES_FILE`. Use the same environment
 prefix on later `docker compose` commands for that session, or put
 `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` in `.env` for a persistent fallback.
 
-The CycloneDDS file intentionally names the Go2 Jetson's `eth0`. For replay on
-a development computer whose active interface has another name, override the
-URI for the whole Compose invocation:
+The image's verified default CycloneDDS file names the JetPack 5 interface
+`eth0`. On any host whose audited wired interface has another name, including
+an upgraded Go2 using `enP8p1s0`, export an override before starting Compose:
 
 ```bash
-CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="YOUR_INTERFACE" priority="default" multicast="default"/></Interfaces></General></Domain></CycloneDDS>' \
-  BAG_PATH=/absolute/path/to/bag \
-  docker compose --profile replay up
+export CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="YOUR_INTERFACE" priority="default" multicast="default"/></Interfaces></General></Domain></CycloneDDS>'
+
+# Choose the required workflow after exporting the interface override.
+docker compose --profile hardware up
+# Or, for local replay:
+BAG_PATH=/absolute/path/to/bag docker compose --profile replay up
 ```
 
-Use `ip -br addr` to find `YOUR_INTERFACE`. This override is only for local
-replay; leave it unset on the Go2 so DDS remains restricted to `eth0`.
+Use `ip -br addr` to find `YOUR_INTERFACE`. The override still restricts DDS
+to one interface; it changes only the interface name. Keep the export in the
+same shell for every Compose `up` or `run` invocation in that session. Unset it
+after the session with `unset CYCLONEDDS_URI`.

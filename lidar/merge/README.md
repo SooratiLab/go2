@@ -52,9 +52,9 @@ dog 1 perception --local JSON--> dog 1 fusion --> /shared_perception/tracks
 ```
 
 The same path runs in the opposite direction on dog 2. DDS remains restricted
-to each Jetson's `eth0`, as required by the LiDAR and robot network; opening
-DDS discovery over WiFi would also expose high-rate raw point clouds and robot
-topics. `track_exchange_node.py` instead sends only the small rich-track JSON
+to each Jetson's configured wired interface, as required by the LiDAR and
+robot network. Opening DDS discovery over WiFi would also expose high-rate raw
+point clouds and robot topics. `track_exchange_node.py` instead sends only the small rich-track JSON
 to one configured WiFi, access-point, or Tailscale address. HMAC-SHA256 rejects
 accidental or unauthenticated packets, although it does not encrypt contents.
 

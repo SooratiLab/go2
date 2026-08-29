@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Keep CycloneDDS discovery and data on the Go2's wired interface. eth0
-  carries both 192.168.123.0/24 (Unitree) and 192.168.1.0/24 (Mid-360), so
-  this also prevents two dogs on shared WiFi from discovering each other's
-  LiDAR publishers. This follows Unitree's own single-interface CycloneDDS
-  configuration, with the interface name changed for the Go2 Jetson.
+  Keep CycloneDDS discovery and data on the verified JetPack 5 Go2 wired
+  interface. On that image, eth0 carries both 192.168.123.0/24 (Unitree) and
+  192.168.1.0/24 (Mid-360), so this also prevents two dogs on shared WiFi from
+  discovering each other's LiDAR publishers. Hosts that use another interface
+  name must provide the documented CYCLONEDDS_URI override.
 -->
 <CycloneDDS>
   <Domain>
