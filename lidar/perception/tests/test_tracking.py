@@ -154,6 +154,44 @@ def test_assign_detections_empty_inputs():
 
 # --- KalmanTrack -----------------------------------------------------------
 
+def test_assignment_keeps_all_feasible_pairs_before_minimizing_distance():
+    matches, unmatched_tracks, unmatched_detections = assign_detections(
+        np.array([[0., 0., 0.], [1.4, 0., 0.]]),
+        np.array([[0., 0., 0.], [0., 1.4, 0.]]), 1.5)
+    assert set(matches) == {(0, 1), (1, 0)}
+    assert unmatched_tracks == unmatched_detections == []
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_assignment_handles_rectangular_inputs_and_forbidden_edges(transpose):
+    first = np.array([[0., 0., 0.], [1.4, 0., 0.]])
+    second = np.array([[0., 0., 0.], [0., 1.4, 0.], [100., 0., 0.]])
+    if transpose:
+        first, second = second, first
+    matches, unmatched_tracks, unmatched_detections = assign_detections(first, second, 1.5)
+    assert set(matches) == {(0, 1), (1, 0)}
+    assert (unmatched_tracks, unmatched_detections) == (([2], []) if transpose else ([], [2]))
+
+
+def test_reidentification_uses_measurement_before_stop_not_coasted_position():
+    tracker = CentroidTracker(max_match_distance=1.5)
+    for x in range(6):
+        tracker.step([{"centroid": np.array([float(x), 0., 0.])}], 1.)
+    for _ in range(4):
+        tracker.step([], 1.)
+    returned = tracker.step([{"centroid": np.array([5., 0., 0.])}], 1.)
+    assert list(returned) == [0]
+    assert returned[0]["is_reidentified"]
+    np.testing.assert_array_equal(returned[0]["track"].velocity, np.zeros(3))
+
+
+def test_zero_reidentification_window_prevents_same_step_revival():
+    tracker = CentroidTracker(max_match_distance=1.5, reid_window_seconds=0.)
+    tracker.step([{"centroid": np.zeros(3)}], 1.)
+    returned = tracker.step([{"centroid": np.array([1.6, 0., 0.])}], 4.)
+    assert list(returned) == [1]
+    assert not returned[1]["is_reidentified"]
+
 def test_kalman_track_predicts_constant_velocity():
     track = KalmanTrack(0, np.array([0.0, 0.0, 0.0]),
                          position_variance=0.01, velocity_variance=4.0,
@@ -368,11 +406,8 @@ def test_reidentification_carries_over_hit_count_not_velocity():
                                min_hits=2, reid_max_distance=5.0,
                                reid_window_seconds=30.0)
 
-    # Build up a track moving steadily along x so it has a nonzero
-    # velocity estimate before it's lost. reid_max_distance is generous
-    # here specifically so the test doesn't depend on exactly how far the
-    # coasted prediction drifted before being dropped -- that's incidental
-    # to what this test is actually checking (velocity resets on revival).
+    # Build up nonzero velocity before the gap. Revival must reset it even
+    # though the last measured position remains available for matching.
     tracker.step([{"centroid": np.array([0.0, 0.0, 0.0])}], dt=1.0)
     result = tracker.step([{"centroid": np.array([1.0, 0.0, 0.0])}], dt=1.0)
     (track_id, _) = next(iter(result.items()))

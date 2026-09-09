@@ -72,16 +72,24 @@ class ClusterResponseNode(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _odom_cb(self, msg):
+        now = self._now_seconds()
+        if self._input_state(now) is not None:
+            self._reset_stale_evidence()
         p = msg.pose.pose.position
         self._sensor_position = np.array([p.x, p.y, p.z])
-        self._last_odom_received = self._now_seconds()
+        self._last_odom_received = now
 
     def _tracks_cb(self, msg):
         now = self._now_seconds()
+        # Check the previous receipts before replacing either timestamp: a
+        # stream can recover between timer ticks after an unobserved gap.
+        if self._input_state(now) is not None:
+            self._reset_stale_evidence()
         self._last_tracks_received = now
-        if self._sensor_position is None:
+        state = self._input_state(now)
+        if state is not None:
             self._publish_state(
-                self._fail_safe_stop, "waiting_for_odometry", None, now)
+                self._fail_safe_stop, state, None, now)
             return
         clusters = [[p.position.x, p.position.y, p.position.z]
                     for p in msg.poses]
@@ -100,18 +108,27 @@ class ClusterResponseNode(Node):
 
     def _freshness_cb(self):
         now = self._now_seconds()
-        if self._last_odom_received is None:
-            self._publish_state(
-                self._fail_safe_stop, "waiting_for_odometry", None, now)
-        elif now - self._last_odom_received > self._odometry_timeout:
-            self._publish_state(
-                self._fail_safe_stop, "stale_odometry", None, now)
-        elif self._last_tracks_received is None:
-            self._publish_state(
-                self._fail_safe_stop, "waiting_for_tracks", None, now)
-        elif now - self._last_tracks_received > self._input_timeout:
-            self._publish_state(
-                self._fail_safe_stop, "stale_tracks", None, now)
+        state = self._input_state(now)
+        if state is not None:
+            self._reset_stale_evidence()
+            self._publish_state(self._fail_safe_stop, state, None, now)
+
+    def _input_state(self, now):
+        if self._sensor_position is None or self._last_odom_received is None:
+            return "waiting_for_odometry"
+        if not 0 <= now - self._last_odom_received <= self._odometry_timeout:
+            return "stale_odometry"
+        if self._last_tracks_received is None:
+            return "waiting_for_tracks"
+        if not 0 <= now - self._last_tracks_received <= self._input_timeout:
+            return "stale_tracks"
+        return None
+
+    def _reset_stale_evidence(self):
+        # Stale input cannot complete a dwell interval. Keep the fail-safe
+        # stop latched until fresh observations satisfy the normal clear dwell.
+        self._policy.reset()
+        self._policy.stop_requested = self._fail_safe_stop
 
     def _publish_state(self, stop_requested, state, nearest_distance, now):
         self._publisher.publish(Bool(data=stop_requested))

@@ -3,6 +3,7 @@
 
 # Local Python and Ansible state
 .venv/
+.ansible/
 __pycache__/
 *.pyc
 *.retry

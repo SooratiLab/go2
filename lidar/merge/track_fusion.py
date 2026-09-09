@@ -19,11 +19,10 @@ on (a person, not a point).
 
 The approach, in three pieces:
 
-1. Time alignment. Each dog's track log timestamps are frame indices, not
-   wall-clock time (see evaluation/offline_pipeline.py's run_pipeline --
-   "time_s" is float(frame_idx)), so this searches over a small integer
-   frame-lag window instead of trusting the two dogs' recordings to have
-   started on exactly the same accumulate-window boundary.
+1. Time alignment. Calibration uses each export's frame indices, not the
+   pipeline-relative time_s values, which are not a shared clock. Search a
+   small integer frame-lag window instead of assuming both recordings started
+   on exactly the same accumulate-window boundary.
 2. Spatial calibration. Starting from a supplied prior (a one-off
    deployment measurement, or identity if genuinely unknown -- see
    parse_offset_string), refine it against whichever tracks the two dogs

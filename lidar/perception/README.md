@@ -99,6 +99,11 @@ input requests a stop by default rather than interpreting a dead perception
 process as a clear path. `fail_safe_stop:=false` exists for controlled
 diagnostics, but should not be used when actuation is enabled.
 
+Freshness is checked in the track callback as well as the timer. An arriving
+track cannot clear a stop using stale odometry. Missing input or a backwards
+clock jump discards unfinished dwell evidence; with fail-safe stopping enabled,
+fresh observations must satisfy the full clear duration before the request clears.
+
 `stop_actuation_node.py` is the separate robot boundary. It runs in both
 Compose profiles but defaults to `enabled:=false`: dry-run mode logs
 `would_send_stop_move` and never imports or publishes a Unitree request.
@@ -164,6 +169,9 @@ concrete failure modes:
   gated by `max_match_distance` -- the solver considers all pairings at
   once and picks the one that minimises total distance, rather than
   whichever pairing greedy iteration order happens to produce first.
+  The distance gate is applied inside the optimisation, with explicit unmatched
+  alternatives. It first maximises the number of feasible pairs, then minimises
+  their total distance, so a forbidden pair cannot consume a valid detection.
 - **A constant-velocity Kalman filter per track** (`KalmanTrack`), so
   position and velocity are both filtered state estimates rather than a
   single measurement and a two-point difference. This is also what gives a
@@ -217,7 +225,7 @@ this.
 Rather than extending `max_missed_frames`/`max_missed_seconds` themselves
 (which would mean coasting a Kalman prediction across the whole gap on
 an increasingly untrustworthy velocity estimate), a dropped track's last
-known *position* is kept in a short-lived pool (`CentroidTracker`'s
+measured *position* is kept in a short-lived pool (`CentroidTracker`'s
 `_lost_tracks`) for up to `reid_window_seconds`. A new, otherwise-unmatched
 detection within `reid_max_distance` of a pool entry revives that track's
 original ID -- and its hit count, so a previously-confirmed track doesn't
@@ -225,6 +233,11 @@ lose its confirmed status and get reported with an extra frame of latency
 as if it were brand new. Velocity resets to zero on revival rather than
 carrying over the pre-gap estimate: the point of this path is bridging a
 stop, so trusting the old velocity would defeat it.
+
+The retention window starts when the track is dropped. The stored position is
+the last actual centroid measurement, not a prediction extrapolated through
+the missed frames. A non-positive `reid_window_seconds` explicitly disables
+revival, including a track dropped during the same update.
 
 **This deliberately only helps a genuine stop-in-place.** A detection
 missed while the person kept walking -- rather than actually stopping --
@@ -239,11 +252,11 @@ walking, undetected, rather than stopping) alongside several genuine
 stops with sub-2-metre drift over similar or longer gaps -- exactly the
 distinction `reid_max_distance` is meant to draw.
 
-**Validated by rerunning the same four sessions**, `reid_window_seconds`
-set to 0 (which structurally disables re-identification -- there's no
-route by which a same-step revival could apply, since a track can only
-enter the lost-tracks pool after the assignment step has already run) for
-the "off" comparison:
+**Historical comparison before the 9 September 2026 corrections.** These runs
+set `reid_window_seconds=0` for the intended off comparison. That version could
+still revive a newly dropped track in the same update and stored coasted
+positions for re-identification. The counts below describe that earlier
+implementation, not a guaranteed disabled-mode ablation or the corrected default:
 
 - Re-identification fired 12 times across 7 distinct original track IDs in
   `lab_walk_with_stops`, and once in `fallback_cardbox1`; zero times in
@@ -271,7 +284,34 @@ the "off" comparison:
 
 Unit tests (`perception/tests/test_tracking.py`) cover revival within the
 distance/time gates, rejection beyond either gate, velocity resetting on
-revival, and pool-entry expiry.
+revival, pool-entry expiry, a stopped moving track, and zero-window same-update
+revival prevention. Callback tests additionally exercise stale-input recovery.
+
+### Corrected offline comparison, 9 September 2026
+
+The corrected tracker was run on four archived PCD/pose exports with all
+`PipelineParams` defaults except `reid_window_seconds`, set to 0 and 15 seconds.
+Both variants received the same files. Observed rows exclude coasting; a revival
+can publish immediately when the original track was already confirmed.
+
+| Export | Confirmed IDs, off / on | Observed rows, off / on | Revival rows, on |
+|---|---:|---:|---:|
+| `2026-04-24_walk_test` | 15 / 10 | 46 / 65 | 19 |
+| `2026-05-12_fallback_dog1` | 15 / 8 | 50 / 64 | 14 |
+| `2026-05-12_fallback_dog2` | 7 / 5 | 39 / 45 | 6 |
+| `2026-05-12_soton_indoor_dog1` | 2 / 2 | 11 / 11 | 0 |
+
+Every corrected off run produced zero revival rows. The known indoor baseline
+retained two tracks and all eleven observed rows. With re-identification enabled,
+the `aa349a0` tracker produced 13, 14, 7 and 2 confirmed IDs on these same exports;
+the corrected tracker produced 10, 8, 5 and 2. The correction also changes gated
+assignment, so this old-versus-new comparison is not a re-identification-only
+ablation. The corrected off/on table above isolates the re-identification setting.
+
+These recordings do not have exhaustive identity labels, and the dog-1 fallback
+export still lacks odometry. Fewer IDs and more observations are measured output
+changes, not proof that every revived identity is correct. The old track CSVs
+and earlier live timing results remain historical artifacts.
 
 ## Visibility gate: fixing the moving-sensor false-positive problem
 
@@ -595,8 +635,9 @@ or a deliberate stop -- a person hidden or stationary for longer than
 reappear. Extending those limits to cover longer gaps isn't free (a longer
 constant-velocity extrapolation is also a less trustworthy one -- see the
 `max_missed_seconds` fix below); a proper fix would be re-identifying a new
-detection against a recently-dropped track's last known position rather
-than just coasting longer, which hasn't been built yet.
+detection against a recently-dropped track's last measured position rather
+than just coasting longer. That path is now implemented; see the
+re-identification section above for its limits and dated comparisons.
 
 **A moving sensor produces substantially more false positives than a
 stationary one -- confirmed and quantified, not just anecdotal.** Comparing

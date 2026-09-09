@@ -121,14 +121,9 @@ def assign_detections(track_positions: np.ndarray, detection_positions: np.ndarr
       unmatched_detections: list of detection indices with no acceptable
                match (these start new tracks).
 
-    linear_sum_assignment finds the assignment that minimises total
-    distance across *all* pairs at once (unlike greedily matching each
-    detection to its own nearest track in array order, which can lock in a
-    suboptimal pairing when two tracks are close together). It doesn't
-    accept a "no match" option directly, so every track is assigned to
-    some detection by the solver if the matrix is square -- max_distance
-    gating is applied afterwards, rejecting any assignment further apart
-    than that and returning the track/detection to the unmatched lists.
+    Maximise the number of pairs within the distance gate, then minimise
+    their total distance. Explicit unmatched columns prevent an impossible
+    pair from consuming a detection needed by a valid pair.
     """
     n_tracks = len(track_positions)
     n_detections = len(detection_positions)
@@ -136,12 +131,21 @@ def assign_detections(track_positions: np.ndarray, detection_positions: np.ndarr
         return [], list(range(n_tracks)), list(range(n_detections))
 
     cost = cdist(track_positions, detection_positions)
-    track_idx, det_idx = linear_sum_assignment(cost)
+    valid = cost <= max_distance
+    scale = max(float(cost[valid].max()), 1.0) if valid.any() else 1.0
+    # Normalised valid costs are at most one. Losing a match costs more
+    # than the sum of every valid edge, giving cardinality first priority.
+    unmatched_cost = min(n_tracks, n_detections) + 1.0
+    padded = np.concatenate((
+        np.where(valid, cost / scale, np.inf),
+        np.full((n_tracks, n_tracks), unmatched_cost),
+    ), axis=1)
+    track_idx, det_idx = linear_sum_assignment(padded)
 
     matches = []
     matched_tracks, matched_detections = set(), set()
     for t, d in zip(track_idx, det_idx):
-        if cost[t, d] <= max_distance:
+        if d < n_detections:
             matches.append((int(t), int(d)))
             matched_tracks.add(t)
             matched_detections.add(d)
@@ -168,6 +172,7 @@ class KalmanTrack:
         self.track_id = track_id
         self.x = np.zeros(6)
         self.x[:3] = initial_position
+        self.last_measured_position = np.array(initial_position, dtype=float, copy=True)
         self.P = np.diag([position_variance] * 3 + [velocity_variance] * 3)
 
         # Measurement noise (m^2): how much we trust a single cluster
@@ -218,6 +223,7 @@ class KalmanTrack:
 
     def update(self, measured_position: np.ndarray) -> None:
         """Incorporate a new detection centroid (m) into the state estimate."""
+        self.last_measured_position = np.array(measured_position, dtype=float, copy=True)
         H = np.zeros((3, 6))
         H[0, 0] = H[1, 1] = H[2, 2] = 1.0
         R = np.eye(3) * self._position_variance
@@ -378,20 +384,11 @@ class CentroidTracker:
             track.missed_seconds += dt
             if (track.missed > self._max_missed_frames
                     or track.missed_seconds > self._max_missed_seconds):
-                # Dropped from active tracking, but not forgotten outright
-                # -- keep its last known position on hand in case a
-                # detection reappears nearby within reid_window_seconds
-                # (see "Re-identification" above). This is the track's
-                # current (coasted) position, not its last real
-                # measurement -- KalmanTrack has no rollback -- but by the
-                # time a track has gone unmatched for multiple frames its
-                # velocity estimate is already exactly what a stop
-                # invalidates, so the coasted position is no less
-                # trustworthy than the last measured one here.
-                # reid_max_distance is sized as a generous gate for this
-                # reason, not a precise one.
+                # A person who stopped remains near the last measurement,
+                # not the position extrapolated through the missing frames.
+                # The re-ID retention window starts when the track is dropped.
                 self._lost_tracks[tid] = {
-                    "position": track.position.copy(),
+                    "position": track.last_measured_position.copy(),
                     "hits": track.hits,
                     "n_points": track.n_points,
                     "size": track.size.copy(),
@@ -441,6 +438,10 @@ class CentroidTracker:
         plain linear scan is simpler than justifying a KD-tree for what's
         normally zero or one candidate.
         """
+        # Pruning alone cannot disable same-step revival: this step may have
+        # just added a lost entry after the pruning pass.
+        if self._reid_window_seconds <= 0:
+            return None
         best_tid, best_distance = None, None
         for tid, info in self._lost_tracks.items():
             distance = float(np.linalg.norm(position - info["position"]))

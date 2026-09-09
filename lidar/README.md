@@ -105,8 +105,9 @@ docker compose --profile export up
 
 Stop Compose after the bag service reports that playback has finished. The
 exporter flushes buffered scans and writes `poses.csv` on either SIGINT or
-SIGTERM. See [ROS bag export](export/README.md) for the output contract and
-shutdown behaviour.
+SIGTERM. Each export requires a new or empty output directory; existing
+contents are rejected to prevent mixed sessions. See [ROS bag export](export/README.md)
+for the output contract and shutdown behaviour.
 
 ### Replay or use a physical Mid-360
 
@@ -154,7 +155,7 @@ Run the complete ROS-free LiDAR suite from this directory:
 uv run --locked pytest
 ```
 
-The current suite contains 158 tests across Docker configuration, point-cloud
+The current suite contains 176 tests across Docker configuration, point-cloud
 I/O, export, detection experiments, tracking, response policy, and track
 fusion. It does not replace the replay or stationary-hardware checks for ROS
 wiring and sensor networking.

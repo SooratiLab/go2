@@ -1,0 +1,75 @@
+name: Component and documentation checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: component-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: Offline checks (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [lidar, simulation, control]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.12.3"
+          python-version: "3.12"
+      - name: LiDAR tests and Compose configuration
+        if: matrix.component == 'lidar'
+        working-directory: lidar
+        run: |
+          uv run --locked pytest
+          docker compose -f docker/docker-compose.yml --profile '*' config --quiet
+      - name: Simulation unit tests
+        if: matrix.component == 'simulation'
+        working-directory: simulation
+        # The scenario matrix retains a documented moving-walker failure;
+        # unit tests must not disguise or weaken those acceptance thresholds.
+        run: uv run --locked python -m unittest discover -s tests
+      - name: Control policy and configuration checks
+        if: matrix.component == 'control'
+        working-directory: control
+        run: scripts/check
+
+  documentation:
+    name: Documentation and repository helpers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: |
+          python3 -m unittest discover -s scripts/tests
+          python3 scripts/check_docs.py
+          python3 scripts/check_licenses.py
+          git diff --check
+
+  provisioning:
+    name: Provisioning checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: provisioning
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: scripts/build-control
+      - run: scripts/check
+
+  gazebo:
+    name: Gazebo static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: scripts/check
+        working-directory: gazebo

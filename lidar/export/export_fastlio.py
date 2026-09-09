@@ -67,6 +67,7 @@ Notes:
 import argparse
 import csv
 import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -164,10 +165,20 @@ def write_pcd_binary(path: str, points: np.ndarray):
 
 class FastLIOExporter(Node):
     def __init__(self, output_dir: str, accumulate: int):
+        output = Path(output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        if any(output.iterdir()):
+            raise FileExistsError(
+                f"Export requires an empty output directory: {output}. "
+                "Choose a new session directory to preserve existing data.")
+        # Claim the session before constructing subscriptions. An exclusive
+        # mkdir also rejects a competing exporter that passed the empty check.
+        # Reusing numbering would otherwise leave old tail frames behind.
+        pcd_dir = output / 'pcd'
+        pcd_dir.mkdir()
         super().__init__('fastlio_exporter')
         self.output_dir = output_dir
-        self.pcd_dir = os.path.join(output_dir, 'pcd')
-        os.makedirs(self.pcd_dir, exist_ok=True)
+        self.pcd_dir = str(pcd_dir)
 
         self.accumulate = accumulate
         self.accum_buffer = []
@@ -289,7 +300,11 @@ def main():
     # docker-compose). Either way, docker-compose's SIGTERM on `stop`/
     # `down` and a local Ctrl+C's SIGINT now both reach here and take the
     # same flush-and-save-poses path.
-    node = FastLIOExporter(args.output_dir, args.accumulate)
+    try:
+        node = FastLIOExporter(args.output_dir, args.accumulate)
+    except FileExistsError as error:
+        rclpy.try_shutdown()
+        raise SystemExit(str(error)) from error
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):

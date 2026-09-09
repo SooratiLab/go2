@@ -267,11 +267,21 @@ class SharedTrackKnowledgeBase:
         velocity_cost = np.linalg.norm(
             velocities_a[:, None, :] - velocities_b[None, :, :], axis=2)
         total_cost = position_cost + self.velocity_weight * velocity_cost
-        rows, columns = linear_sum_assignment(total_cost)
+        valid = position_cost <= self.max_position_distance
+        scale = max(float(total_cost[valid].max()), 1.0) if valid.any() else 1.0
+        # Match as many feasible pairs as possible before minimising their
+        # position/velocity disagreement. Gating after assignment can discard
+        # a pair while also stealing a detection from another valid match.
+        unmatched_cost = min(len(tracks_a), len(tracks_b)) + 1.0
+        padded = np.concatenate((
+            np.where(valid, total_cost / scale, np.inf),
+            np.full((len(tracks_a), len(tracks_a)), unmatched_cost),
+        ), axis=1)
+        rows, columns = linear_sum_assignment(padded)
         stamp = max(packet_a["stamp_s"], packet_b["stamp_s"])
 
         for row, column in zip(rows, columns):
-            if position_cost[row, column] > self.max_position_distance:
+            if column >= len(tracks_b):
                 continue
             key_a = (packet_a["source_id"], tracks_a[row]["local_id"])
             key_b = (packet_b["source_id"], tracks_b[column]["local_id"])

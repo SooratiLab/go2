@@ -1,6 +1,6 @@
 # Project status
 
-This page records the demonstrated state of the monorepo on 28 August 2026.
+This page records the demonstrated state of the monorepo on 9 September 2026.
 Update the date and evidence when a later experiment changes a claim. A
 passing software test is not evidence that a physical robot, network, or
 sensor has the same configuration.
@@ -15,11 +15,22 @@ sensor has the same configuration.
 | Provisioning | Read-only audits, bounded Ansible stages, validation, and recovery planning are implemented and tested | The proposed JetPack 6.2.2 pilot has not completed backup, flash, restore, and acceptance |
 | Control | Read-only DDS monitoring, fail-safe arbitration, dry-run actuation policy, and multi-architecture image publication are tested | Enabled actuation remains a supervised hardware acceptance task |
 
-The current workstation baseline runs 247 maintained checks: control 22,
-provisioning 27, LiDAR 158, MuJoCo simulation 34, and repository helper tooling
+The current workstation baseline runs 265 maintained checks: control 22,
+provisioning 27, LiDAR 176, MuJoCo simulation 34, and repository helper tooling
 6. Gazebo also passes its static checks; a bounded headless integration run has
 passed previously. Re-run the suites relevant to a new commit; these figures
 describe a dated baseline, not a permanent guarantee.
+
+The 9 September corrections prevent stale odometry from clearing a stop
+request, gate impossible assignments before matching, retain measured positions
+for re-identification, explicitly disable zero-window revival, and reject reused
+export directories. Regression tests cover these cases. The six-scene MuJoCo
+matrix was rerun: five scenes pass, while `moving_walker` still reports 3.9 s
+latency and 3/7 moving-frame coverage and fails its unchanged limits. These are
+offline checks; the corrections have not been deployed or validated on a robot.
+
+CI now runs component and documentation checks across the repository. Physical
+trials and the complete scenario acceptance matrix remain separate checks.
 
 ## How the pieces currently connect
 

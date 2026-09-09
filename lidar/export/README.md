@@ -52,6 +52,13 @@ BAG_PATH=/path/to/bag EXPORT_OUTPUT_DIR=/path/to/write/into docker compose --pro
 defaults to 10. See the [container guide](../docker/README.md) for the full
 Compose wiring.
 
+Choose a new or empty output directory for every export. The exporter refuses
+any existing contents, including an empty `pcd/` directory left by an earlier
+start, before subscribing or writing data. This prevents a shorter rerun from
+mixing new frames and poses with old higher-numbered PCD files. To repeat an
+export, use a different session directory and compare the complete outputs;
+there is no automatic overwrite or resume mode.
+
 The manual alternative below is only for a sourced ROS 2 Humble environment
 with an already-running ROS graph. The normal development host does not need
 these ROS commands:

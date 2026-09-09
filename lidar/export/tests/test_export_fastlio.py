@@ -9,7 +9,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
+import types
 
+import export_fastlio
 from export_fastlio import read_pointcloud2_xyzi, write_pcd_binary
 
 # Round-trip write_pcd_binary's output through evaluation/'s own PCD reader
@@ -90,3 +93,47 @@ def test_write_pcd_binary_roundtrips_through_evaluations_reader(tmp_path):
 
     assert result.shape == (2, 3)
     np.testing.assert_allclose(result, points[:, :3], atol=1e-3)
+
+
+@pytest.fixture
+def exporter_class(monkeypatch):
+    monkeypatch.setattr(export_fastlio.Node, "__init__", lambda self, *args: None)
+    monkeypatch.setattr(export_fastlio.FastLIOExporter, "create_subscription",
+                        lambda *args: None, raising=False)
+    monkeypatch.setattr(export_fastlio.FastLIOExporter, "get_logger",
+                        lambda self: types.SimpleNamespace(info=lambda *args: None), raising=False)
+    return export_fastlio.FastLIOExporter
+
+
+@pytest.mark.parametrize("existing", ["pcd/frame_000002.pcd", "poses.csv", "scene.txt"])
+def test_exporter_rejects_existing_session_without_changing_files(tmp_path, exporter_class, existing):
+    old = tmp_path / existing
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"original session")
+    with pytest.raises(FileExistsError, match="empty"):
+        exporter_class(str(tmp_path), 10)
+    assert old.read_bytes() == b"original session"
+
+
+def test_new_export_writes_one_complete_session_and_rejects_reuse(tmp_path, exporter_class):
+    output = tmp_path / "new-session"
+    exporter = exporter_class(str(output), 10)
+    exporter.accum_buffer = [np.array([[1., 2., 3., 4.]], dtype=np.float32)]
+    exporter.flush()
+    exporter.save_poses()
+    np.testing.assert_allclose(load_pcd_xyz_mm(output / "pcd/frame_000000.pcd"),
+                               [[1000., 2000., 3000.]])
+    assert (output / "poses.csv").is_file()
+    with pytest.raises(FileExistsError):
+        exporter_class(str(output), 10)
+
+
+def test_precreated_empty_output_is_supported(tmp_path, exporter_class):
+    exporter_class(str(tmp_path), 10)
+    assert (tmp_path / "pcd").is_dir()
+
+
+def test_second_exporter_cannot_claim_the_same_empty_session(tmp_path, exporter_class):
+    exporter_class(str(tmp_path), 10)
+    with pytest.raises(FileExistsError):
+        exporter_class(str(tmp_path), 10)

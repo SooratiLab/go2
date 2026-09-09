@@ -68,6 +68,12 @@ velocity disagreement, with a 2 m position gate; two time-aligned observation
 pairs must agree before IDs are associated. Objects seen by only one dog stay
 in the knowledge base.
 
+The position gate excludes impossible pairs before assignment. The matcher
+maximises the number of feasible pairs, then minimises their position/velocity
+cost, retaining unmatched observations. This was corrected on 9 September 2026;
+the historical cardboard-box calibration below has not been recomputed with
+the corrected matcher.
+
 This makes moving clusters useful, but not uniquely identifiable. In a sparse
 scene, position, velocity, rough extent, and repeated agreement are likely
 enough to recognise a shared walker. In a crowd, at a crossing, or when two
@@ -155,9 +161,10 @@ richer live input exactly.
    module doesn't re-implement or duplicate any tracking logic, only
    consumes its output.
 2. **Search for a frame-index lag.** Both dogs' track logs are indexed by
-   their own export's frame counter, not a shared clock (see
-   `offline_pipeline.py` -- `time_s` is actually `float(frame_idx)`, not
-   wall-clock time). `best_frame_offset()` searches a small window of
+   their own export's frame counter, not a shared clock. The current pipeline's
+   `time_s` is relative to the first accumulated-frame timestamp when poses
+   exist, with a frame-index fallback when they do not. Offline calibration
+   uses frame indices. `best_frame_offset()` searches a small window of
    integer lags (default +/-5 frames) for the one that produces the most
    cross-dog matches under the current calibration guess, rather than
    assuming the two recordings started on exactly the same accumulate-

@@ -136,6 +136,24 @@ def test_velocity_resolves_nearby_crossing_tracks():
         "dog1:1+dog2:8", "dog1:2+dog2:9"}
 
 
+def test_position_gate_preserves_feasible_crossed_associations():
+    kb = knowledge_base(min_match_observations=1, max_position_distance=1.5)
+    kb.update(packet("dog1", 0, 1., [
+        track(1, [0., 0., 0.]), track(2, [1.4, 0., 0.])]))
+    result = kb.update(packet("dog2", 0, 1., [
+        track(8, [0., 0., 0.]), track(9, [0., 1.4, 0.]),
+        track(10, [100., 0., 0.])]))
+    assert {item["global_id"] for item in result["tracks"]} == {
+        "dog1:1+dog2:9", "dog1:2+dog2:8", "dog2:10"}
+
+
+def test_no_feasible_cross_dog_pairs_retains_all_observations():
+    kb = knowledge_base(min_match_observations=1, max_position_distance=1.5)
+    kb.update(packet("dog1", 0, 1., [track(1, [0., 0., 0.])]))
+    result = kb.update(packet("dog2", 0, 1., [track(8, [10., 0., 0.])]))
+    assert {item["global_id"] for item in result["tracks"]} == {"dog1:1", "dog2:8"}
+
+
 def test_expired_association_splits_tracks_again():
     kb = knowledge_base(
         min_match_observations=1,

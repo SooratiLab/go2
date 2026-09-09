@@ -124,6 +124,13 @@ python3 scripts/check_licenses.py
 Some integration checks build containers or process recorded data and are
 documented in the relevant project README.
 
+The component-checks workflow runs the LiDAR, simulation and control unit
+suites, provisioning checks, Gazebo static checks, and repository/documentation
+checks on every pull request and push to `main`. Control image publication
+remains in its separate workflow. The simulation unit suite does not substitute
+for the scenario acceptance matrix, whose known moving-walker failure remains
+documented in [Project status](docs/project-status.md).
+
 ## Licence
 
 Repository-owned code is released under the [BSD 3-Clause licence](LICENSE),
